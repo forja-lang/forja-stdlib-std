@@ -17,7 +17,7 @@
 # Constantes básicas
 # ═════════════════════════════════════════════════════════════════════════
 
-constante ESC = "\x1b"
+constante ESC = ""  # carácter ESC real (0x1B)
 constante RESET = ESC + "[0m"
 constante NEGRITA = ESC + "[1m"
 constante DIM = ESC + "[2m"
@@ -90,6 +90,8 @@ funcion _con_color(codigo: Texto, texto: Texto) -> Texto {
     retornar ESC + "[" + codigo + "m" + texto + RESET
 }
 
+funcion negrita(texto: Texto) -> Texto { retornar NEGRITA + texto + RESET }
+funcion tenue(texto: Texto) -> Texto { retornar DIM + texto + RESET }
 funcion negro(texto: Texto) -> Texto { retornar _con_color("30", texto) }
 funcion rojo(texto: Texto) -> Texto { retornar _con_color("31", texto) }
 funcion verde(texto: Texto) -> Texto { retornar _con_color("32", texto) }

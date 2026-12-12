@@ -22,4 +22,25 @@ funcion sumar(a, b) -> Resultado<Entero, Texto> {
 }
 comprobar_igual("? desenvuelve y opera", resultado.desenvolver(sumar(2, 3)), 5)
 
+# ── Combinadores ─────────────────────────────────────────────────────
+variable doble = func(x) { retornar x * 2 }
+comprobar_igual("mapear(Ok)", resultado.desenvolver(resultado.mapear(Ok(2), doble)), 4)
+comprobar("mapear(Error) sigue Error", resultado.es_error(resultado.mapear(Error("e"), doble)))
+comprobar_igual("mapear(Alguno)", resultado.desenvolver(resultado.mapear(Alguno(3), doble)), 6)
+comprobar_igual("mapear_error", resultado.partir(resultado.mapear_error(Error("e"), func(e) { retornar "x:" + e }))[2], "x:e")
+comprobar("mapear_error deja Ok", resultado.es_ok(resultado.mapear_error(Ok(1), func(e) { retornar "x" })))
+comprobar_igual("encadenar(Ok)", resultado.desenvolver(resultado.encadenar(Ok(2), func(x) { retornar Ok(x + 1) })), 3)
+comprobar("encadenar(Error) propaga", resultado.es_error(resultado.encadenar(Error("e"), func(x) { retornar Ok(x) })))
+comprobar("a_opcion(Ok)", resultado.es_ok(resultado.a_opcion(Ok(1))))
+comprobar("a_opcion(Error) es Ninguno", !resultado.es_ok(resultado.a_opcion(Error("e"))))
+comprobar_igual("desde_opcion(Alguno)", resultado.desenvolver(resultado.desde_opcion(Alguno(5), "falta")), 5)
+comprobar("desde_opcion(Ninguno)", resultado.es_error(resultado.desde_opcion(Ninguno(), "falta")))
+comprobar("como_error(Ok)", resultado.es_error(resultado.como_error(Ok(1), "fallo")))
+comprobar_igual("verificar verdadero", resultado.es_ok(resultado.verificar_condicion(verdadero, "no")), verdadero)
+comprobar("verificar falso", resultado.es_error(resultado.verificar_condicion(falso, "no")))
+comprobar_igual("recoger ok", resultado.desenvolver(resultado.recoger([Ok(1), Ok(2)])), [1, 2])
+comprobar("recoger con Error", resultado.es_error(resultado.recoger([Ok(1), Error("e2")])))
+comprobar("recoger con Ninguno", resultado.es_error(resultado.recoger([Alguno(1), Ninguno()])))
+
 resumen()
+

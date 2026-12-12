@@ -42,3 +42,285 @@ funcion repetir_texto(s, veces) {
     }
     retornar resultado
 }
+
+# ── Blancos y recorte ────────────────────────────────────────────────
+# Nota: `longitud`, `subcadena`, `indice_de` y `caracter_en` cuentan
+# CARACTERES. Para protocolos que cuentan bytes (HTTP, RESP) está
+# `longitud_utf8`.
+
+funcion _es_blanco(ch) {
+    retornar ch == " " || ch == "\t" || ch == "\n" || ch == "\r"
+}
+
+# Verdadero si el texto está vacío o sólo tiene blancos.
+funcion esta_en_blanco(s) {
+    variable i = 0
+    mientras (i < longitud(s)) {
+        si (!_es_blanco(s[i])) {
+            retornar falso
+        }
+        i = i + 1
+    }
+    retornar verdadero
+}
+
+funcion recortar_izquierda(s) {
+    variable i = 0
+    mientras (i < longitud(s) && _es_blanco(s[i])) {
+        i = i + 1
+    }
+    retornar subcadena(s, i, longitud(s) - i)
+}
+
+funcion recortar_derecha(s) {
+    variable fin = longitud(s)
+    mientras (fin > 0 && _es_blanco(subcadena(s, fin - 1, 1))) {
+        fin = fin - 1
+    }
+    retornar subcadena(s, 0, fin)
+}
+
+# Quita blancos de los extremos y colapsa los internos a un espacio.
+funcion normalizar_espacios(s) {
+    variable res = ""
+    variable i = 0
+    variable pendiente = falso
+    mientras (i < longitud(s)) {
+        variable ch = s[i]
+        si (_es_blanco(ch)) {
+            si (longitud(res) > 0) {
+                pendiente = verdadero
+            }
+        } sino {
+            si (pendiente) {
+                res = res + " "
+                pendiente = falso
+            }
+            res = res + ch
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+# ── Cortes ───────────────────────────────────────────────────────────
+
+# Divide por saltos de línea, tolerando \r\n.
+funcion dividir_lineas(s) {
+    variable crudas = dividir(s, "\n")
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(crudas)) {
+        variable linea = crudas[i]
+        si (longitud(linea) > 0 && subcadena(linea, longitud(linea) - 1, 1) == "\r") {
+            linea = subcadena(linea, 0, longitud(linea) - 1)
+        }
+        res.empujar(linea)
+        i = i + 1
+    }
+    retornar res
+}
+
+# Palabras separadas por cualquier blanco (sin elementos vacíos).
+funcion palabras(s) {
+    variable res = []
+    variable actual = ""
+    variable i = 0
+    mientras (i < longitud(s)) {
+        variable ch = s[i]
+        si (_es_blanco(ch)) {
+            si (longitud(actual) > 0) {
+                res.empujar(actual)
+                actual = ""
+            }
+        } sino {
+            actual = actual + ch
+        }
+        i = i + 1
+    }
+    si (longitud(actual) > 0) {
+        res.empujar(actual)
+    }
+    retornar res
+}
+
+funcion contar_palabras(s) {
+    retornar longitud(palabras(s))
+}
+
+# Capitaliza cada palabra y pasa el resto a minúsculas.
+funcion a_titulo(s) {
+    variable partes = palabras(s)
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(partes)) {
+        variable p = a_minusculas(partes[i])
+        res.empujar(a_mayusculas(subcadena(p, 0, 1)) + subcadena(p, 1, longitud(p) - 1))
+        i = i + 1
+    }
+    retornar unir_elementos(res, " ")
+}
+
+# ── Relleno y ancho fijo ─────────────────────────────────────────────
+
+funcion rellenar_izquierda(s, ancho, relleno) {
+    variable falta = ancho - longitud(s)
+    si (falta <= 0) {
+        retornar s
+    }
+    retornar repetir_texto(relleno, falta) + s
+}
+
+funcion rellenar_derecha(s, ancho, relleno) {
+    variable falta = ancho - longitud(s)
+    si (falta <= 0) {
+        retornar s
+    }
+    retornar s + repetir_texto(relleno, falta)
+}
+
+funcion centrar(s, ancho) {
+    variable falta = ancho - longitud(s)
+    si (falta <= 0) {
+        retornar s
+    }
+    variable izquierda = falta / 2
+    retornar repetir_texto(" ", izquierda) + s + repetir_texto(" ", falta - izquierda)
+}
+
+# ── Validaciones ─────────────────────────────────────────────────────
+
+funcion es_solo_digitos(s) {
+    si (longitud(s) == 0) {
+        retornar falso
+    }
+    variable i = 0
+    mientras (i < longitud(s)) {
+        si (!_es_digito(s[i])) {
+            retornar falso
+        }
+        i = i + 1
+    }
+    retornar verdadero
+}
+
+funcion _es_digito(ch) {
+    retornar longitud(ch) == 1 && contiene("0123456789", ch)
+}
+
+# Verdadero para enteros y decimales con signo opcional: "-12", "3.5", ".5" no.
+funcion es_numero(s) {
+    variable i = 0
+    si (longitud(s) > 0 && (s[0] == "-" || s[0] == "+")) {
+        i = 1
+    }
+    variable digitos = 0
+    variable puntos = 0
+    mientras (i < longitud(s)) {
+        variable ch = s[i]
+        si (_es_digito(ch)) {
+            digitos = digitos + 1
+        } sino {
+            si (ch == "." && puntos == 0) {
+                puntos = 1
+            } sino {
+                retornar falso
+            }
+        }
+        i = i + 1
+    }
+    retornar digitos > 0
+}
+
+# ── Prefijos, sufijos y presentación ─────────────────────────────────
+
+funcion quitar_prefijo(s, prefijo) {
+    si (empieza_con(s, prefijo)) {
+        retornar subcadena(s, longitud(prefijo), longitud(s) - longitud(prefijo))
+    }
+    retornar s
+}
+
+funcion quitar_sufijo(s, sufijo) {
+    si (longitud(sufijo) > 0 && termina_con(s, sufijo)) {
+        retornar subcadena(s, 0, longitud(s) - longitud(sufijo))
+    }
+    retornar s
+}
+
+# Recorta a `maximo` caracteres agregando el sufijo si hizo falta.
+funcion abreviar(s, maximo, sufijo) {
+    si (longitud(s) <= maximo) {
+        retornar s
+    }
+    variable corte = maximo - longitud(sufijo)
+    si (corte < 0) {
+        corte = 0
+    }
+    retornar subcadena(s, 0, corte) + sufijo
+}
+
+# Deja visibles los últimos `visibles` caracteres (para tokens, claves).
+funcion enmascarar(s, visibles) {
+    si (longitud(s) <= visibles) {
+        retornar s
+    }
+    variable ocultos = longitud(s) - visibles
+    retornar repetir_texto("*", ocultos) + subcadena(s, ocultos, visibles)
+}
+
+# Parte el texto en líneas de hasta `ancho` caracteres sin cortar palabras.
+funcion envolver(s, ancho) {
+    variable partes = palabras(s)
+    variable res = []
+    variable linea = ""
+    variable i = 0
+    mientras (i < longitud(partes)) {
+        variable palabra = partes[i]
+        si (longitud(linea) == 0) {
+            linea = palabra
+        } sino {
+            si (longitud(linea) + 1 + longitud(palabra) <= ancho) {
+                linea = linea + " " + palabra
+            } sino {
+                res.empujar(linea)
+                linea = palabra
+            }
+        }
+        i = i + 1
+    }
+    si (longitud(linea) > 0) {
+        res.empujar(linea)
+    }
+    retornar res
+}
+
+
+# Bytes UTF-8 que ocupa un carácter según su código Unicode.
+funcion bytes_de_caracter(codigo: Entero) -> Entero {
+    si (codigo < 128) {
+        retornar 1
+    }
+    si (codigo < 2048) {
+        retornar 2
+    }
+    si (codigo < 65536) {
+        retornar 3
+    }
+    retornar 4
+}
+
+# Longitud de `texto` en BYTES UTF-8.
+#
+# `longitud` cuenta caracteres (lo que ve el usuario); los protocolos de red
+# cuentan bytes (`Content-Length` de HTTP, `$<largo>` de RESP). Usar `longitud`
+# para eso descuadra el framing en cuanto aparece un acento.
+funcion longitud_utf8(texto: Texto) -> Entero {
+    variable total = 0
+    variable i = 0
+    mientras (i < longitud(texto)) {
+        total = total + bytes_de_caracter(a_codigo(texto[i]))
+        i = i + 1
+    }
+    retornar total
+}

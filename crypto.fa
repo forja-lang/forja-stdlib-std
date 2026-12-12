@@ -18,7 +18,9 @@
 #   crypto.aead_desencriptar(clave, nonce, cifrado, ad) — ChaCha20-Poly1305 descifrado verificado
 #
 # Derivación de claves:
-#   crypto.pbkdf2(password, sal, iteraciones, longitud) — PBKDF2-HMAC-SHA256
+#   crypto.pbkdf2(password, sal, iteraciones, longitud) — PBKDF2-HMAC-SHA256 (hex)
+#   Los cifrados y claves derivadas se devuelven en HEX para poder guardarlos
+#   en un Texto; las funciones de descifrado esperan ese mismo HEX.
 #   crypto.scrypt(password, sal, n, r, longitud)       — memory-hard KDF (RFC 7914)
 #   crypto.hash_password(password)       — genera hash con sal automático
 #   crypto.verificar_password(password, hash) — verifica contra hash
@@ -26,6 +28,10 @@
 clase ErrorCrypto {
     mensaje: Texto
     codigo: Entero
+    constructor(mensaje: Texto, codigo: Entero) {
+        este.mensaje = mensaje
+        este.codigo = codigo
+    }
 }
 
 # ═════════════════════════════════════════════════════════════════════════

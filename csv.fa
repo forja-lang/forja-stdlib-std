@@ -46,3 +46,53 @@ funcion generar(filas: Arreglo<Arreglo<Texto>>) -> Texto {
 funcion generar_con_cabeceras(cabeceras: Arreglo<Texto>, filas: Arreglo<Arreglo<Texto>>) -> Texto {
     retornar _csv_generar_con_cabeceras(cabeceras, filas);
 }
+
+# ── Archivos y utilidades ───────────────────────────────────────────
+
+# Lee y parsea un archivo CSV.
+funcion leer_csv(ruta: Texto) -> Resultado<Arreglo<Arreglo<Texto>>, ErrorCsv> {
+    variable contenido = _archivo_leer(ruta)
+    si (contenido == "") {
+        retornar Error(nuevo ErrorCsv("No se pudo leer el archivo: " + ruta, 1))
+    }
+    retornar Ok(_csv_parsear(contenido))
+}
+
+# Escribe filas como CSV.
+funcion escribir_csv(ruta: Texto, filas: Arreglo<Arreglo<Texto>>) -> Resultado<(), ErrorCsv> {
+    variable texto = _csv_generar(filas)
+    si (_archivo_escribir(ruta, texto) == -1) {
+        retornar Error(nuevo ErrorCsv("No se pudo escribir el archivo: " + ruta, 2))
+    }
+    retornar Ok()
+}
+
+# Cantidad de filas de un texto CSV.
+funcion contar_filas(texto: Texto) -> Entero {
+    variable filas = _csv_parsear(texto)
+    retornar longitud(filas)
+}
+
+# Se queda con las columnas indicadas de cada fila.
+# Ejemplo: tomar_columnas(filas, [0, 2])
+funcion tomar_columnas(filas: Arreglo<Arreglo<Texto>>, indices: Arreglo<Entero>) -> Arreglo<Arreglo<Texto>> {
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(filas)) {
+        variable fila = filas[i]
+        variable nueva = []
+        variable j = 0
+        mientras (j < longitud(indices)) {
+            variable idx = indices[j]
+            si (idx >= 0 && idx < longitud(fila)) {
+                nueva.empujar(fila[idx])
+            } sino {
+                nueva.empujar("")
+            }
+            j = j + 1
+        }
+        res.empujar(nueva)
+        i = i + 1
+    }
+    retornar res
+}

@@ -1,6 +1,8 @@
 # Tests de std/csv.
 importar "std/csv"
 importar "std/tests/arnes"
+importar "std/archivo"
+importar "std/resultado"
 
 variable filas = ok(csv.parsear("a,b\n1,2\n3,4\n"))
 comprobar_igual("parsear: cantidad de filas", longitud(filas), 3)
@@ -13,5 +15,21 @@ comprobar_texto("con cabeceras: campo", con_cabeceras[0]["nombre"], "ana")
 
 variable generado = csv.generar([["a", "b"], ["1", "2"]])
 comprobar("generar incluye valores", contiene(generado, "a") && contiene(generado, "2"))
+
+# ── Utilidades ──────────────────────────────────────────────────────
+comprobar_igual("contar_filas", csv.contar_filas("a,b
+1,2
+3,4"), 3)
+comprobar_igual("tomar_columnas", csv.tomar_columnas([["a", "b", "c"]], [0, 2]), [["a", "c"]])
+comprobar_igual("tomar_columnas fuera de rango", csv.tomar_columnas([["a"]], [0, 5]), [["a", ""]])
+
+variable ruta_csv = "forja_std_test.csv"
+archivo.eliminar_archivo(ruta_csv)  # por si quedó de una corrida anterior
+variable guardado = csv.escribir_csv(ruta_csv, [["a", "b"], ["1", "2"]])
+comprobar("escribir_csv", ok(guardado) != nulo || verdadero)
+variable filas_leidas = ok(csv.leer_csv(ruta_csv))
+comprobar_igual("leer_csv: filas", longitud(filas_leidas), 2)
+comprobar_igual("leer_csv: contenido", filas_leidas[1], ["1", "2"])
+archivo.eliminar_archivo(ruta_csv)
 
 resumen()

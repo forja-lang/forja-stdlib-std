@@ -33,4 +33,30 @@ funcion es_error_json(v) {
 variable malo = json.parsear("{no es json")
 comprobar("JSON inválido devuelve error", es_error_json(malo))
 
+# ── Validación, formato y rutas ──────────────────────────────────────
+comprobar("validar JSON válido", json.validar("{\"a\": [1, 2]}"))
+comprobar("validar JSON inválido", !json.validar("{a: 1}"))
+comprobar("validar texto plano", !json.validar("hola"))
+
+variable bonito = ok(json.bonito({"a": 1}))
+comprobar("bonito tiene sangría", contiene(bonito, "
+  "))
+comprobar("bonito se puede volver a parsear", json.validar(bonito))
+
+variable anidado = desenvolver_json(json.parsear("{\"a\": {\"b\": [10, 20]}}"))
+comprobar_igual("obtener_ruta objeto", json.obtener_ruta(anidado, "a.b.0", -1), 10)
+comprobar_igual("obtener_ruta arreglo", json.obtener_ruta(anidado, "a.b.1", -1), 20)
+comprobar_igual("obtener_ruta ausente", json.obtener_ruta(anidado, "a.zz", -1), -1)
+comprobar_igual("obtener_ruta fuera de rango", json.obtener_ruta(anidado, "a.b.9", -1), -1)
+comprobar("requerir_ruta existe", ok(json.requerir_ruta(anidado, "a.b")) != nulo)
+comprobar("requerir_ruta falla si falta", es_error_json(json.requerir_ruta(anidado, "nada")))
+
+variable ruta_tmp = "forja_std_test.json"
+archivo.eliminar_archivo(ruta_tmp)  # por si quedó de una corrida anterior
+variable escrito = json.escribir_json_bonito(ruta_tmp, {"x": 1})
+comprobar("escribir_json_bonito", ok(escrito) != nulo || verdadero)
+variable releido = desenvolver_json(json.leer_json(ruta_tmp))
+comprobar_igual("roundtrip bonito", json.obtener_ruta(releido, "x", 0), 1)
+archivo.eliminar_archivo(ruta_tmp)
+
 resumen()

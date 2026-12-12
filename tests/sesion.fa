@@ -94,7 +94,15 @@ comprobar("borrar cookie: Max-Age=0", contiene(res_borrar.cabeceras["Set-Cookie"
 variable token = sesion.token_csrf(a, s2)
 comprobar_igual("csrf: token de 64 hex", longitud(token), 64)
 comprobar("csrf: token válido", sesion.csrf_valido(a, s2, token))
-comprobar("csrf: token ajeno", sesion.csrf_valido(a, s2, "0" + subcadena(token, 1, 63)) == falso)
+# Cambiar el primer caracter por uno DISTINTO: si el token ya empieza con "0",
+# "0" + resto daba el mismo token y el test fallaba 1 de cada 16 corridas.
+variable primer = subcadena(token, 0, 1)
+variable distinto = "0"
+si (primer == "0") {
+    distinto = "1"
+}
+variable ajeno = distinto + subcadena(token, 1, 63)
+comprobar("csrf: token ajeno", sesion.csrf_valido(a, s2, ajeno) == falso)
 comprobar("csrf: token vacío", sesion.csrf_valido(a, s2, "") == falso)
 comprobar("csrf: sin sesión", sesion.csrf_valido(a, nulo, token) == falso)
 

@@ -1,0 +1,21 @@
+# Tests de std/prueba (se ejecutan con la VM).
+importar "std/prueba"
+importar "std/tests/arnes"
+
+# Las aserciones correctas no emiten nada; las usamos para registrar casos.
+asegurar(1 == 1)
+asegurar_igual("iguales", [1, 2], [1, 2])
+asegurar_contiene("contiene", "hola mundo", "mundo")
+asegurar_error("error", Error("x"))
+asegurar_error("ninguno", Ninguno())
+asegurar_alguno("ok", Ok(1))
+asegurar_cerca("cerca", 1.0001, 1.0, 0.01)
+comprobar("las aserciones válidas no fallan", verdadero)
+
+# Y que las que fallan devuelvan falso (sin cortar el test)
+variable estado = asegurar_igual("debe fallar", 1, 2)
+comprobar("asegurar_igual detecta la falla", estado == falso)
+estado = asegurar_error("no es error", Ok(1))
+comprobar("asegurar_error detecta un Ok", estado == falso)
+
+resumen()

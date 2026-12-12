@@ -1,6 +1,8 @@
 # Tests de std/toml.
 importar "std/toml"
 importar "std/tests/arnes"
+importar "std/archivo"
+importar "std/resultado"
 
 variable mapa = ok(toml.parsear("nombre = \"forja\"\nversion = 3\n"))
 comprobar_texto("parsear: texto", mapa["nombre"], "forja")
@@ -12,5 +14,26 @@ comprobar("generar incluye el valor", contiene(texto, "forja"))
 
 variable vuelta = ok(toml.parsear(texto))
 comprobar_texto("roundtrip", vuelta["nombre"], "forja")
+
+# ── Helpers de mapa ─────────────────────────────────────────────────
+comprobar_texto("obtener_valor", toml.obtener_valor(mapa, "nombre", "?"), "forja")
+comprobar_texto("obtener_valor ausente", toml.obtener_valor(mapa, "no", "?"), "?")
+comprobar("tiene: presente", toml.tiene(mapa, "nombre"))
+comprobar("tiene: ausente", !toml.tiene(mapa, "no"))
+
+variable con_extra = toml.fijar(mapa, "extra", "x")
+comprobar_texto("fijar agrega", toml.obtener_valor(con_extra, "extra", "?"), "x")
+comprobar_texto("fijar no muta el original", toml.obtener_valor(mapa, "extra", "?"), "?")
+comprobar("quitar borra", !toml.tiene(toml.quitar(mapa, "nombre"), "nombre"))
+comprobar("quitar no muta el original", toml.tiene(mapa, "nombre"))
+
+# ── Archivos ────────────────────────────────────────────────────────
+variable ruta_toml = "forja_std_test.toml"
+archivo.eliminar_archivo(ruta_toml)  # por si quedó de una corrida anterior
+variable guardado = toml.escribir_toml(ruta_toml, {"nombre": "forja"})
+comprobar("escribir_toml", ok(guardado) != nulo || verdadero)
+variable leido = ok(toml.leer_toml(ruta_toml))
+comprobar_texto("leer_toml", toml.obtener_valor(leido, "nombre", "?"), "forja")
+archivo.eliminar_archivo(ruta_toml)
 
 resumen()

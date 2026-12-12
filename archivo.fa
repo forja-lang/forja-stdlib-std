@@ -43,7 +43,7 @@ funcion escribir_archivo(ruta: Texto, contenido: Texto) {
     retornar Ok(nulo)
 }
 
-funcion existe_archivo(ruta: Texto) {
+funcion existe_archivo(ruta: Texto) -> Booleano {
     retornar _archivo_existe(ruta)
 }
 
@@ -153,4 +153,125 @@ funcion es_directorio(ruta: Texto) {
         i = i + 1
     }
     retornar falso
+}
+
+# ═════════════════════════════════════════════════════════════════════════
+# Líneas y agregado
+# ═════════════════════════════════════════════════════════════════════════
+
+# Líneas del archivo (sin el salto final; tolera CRLF).
+funcion leer_lineas(ruta: Texto) -> Resultado<Arreglo<Texto>, ErrorArchivo> {
+    variable contenido = _archivo_leer(ruta)
+    si (contenido == -1) {
+        retornar Error(nuevo ErrorArchivo("No se pudo leer el archivo: " + ruta, 1))
+    }
+    variable crudas = dividir(contenido, "\n")
+    variable lineas = []
+    variable i = 0
+    mientras (i < longitud(crudas)) {
+        variable linea = crudas[i]
+        si (longitud(linea) > 0 && subcadena(linea, longitud(linea) - 1, 1) == "\r") {
+            linea = subcadena(linea, 0, longitud(linea) - 1)
+        }
+        # El último salto de línea no agrega una línea vacía.
+        si (i < longitud(crudas) - 1 || longitud(linea) > 0) {
+            lineas.empujar(linea)
+        }
+        i = i + 1
+    }
+    retornar Ok(lineas)
+}
+
+# Escribe cada elemento como una línea (agrega el salto final).
+funcion escribir_lineas(ruta: Texto, lineas: Arreglo<Texto>) -> Resultado<(), ErrorArchivo> {
+    variable contenido = unir_elementos(lineas, "\n")
+    si (longitud(lineas) > 0) {
+        contenido = contenido + "\n"
+    }
+    si (_archivo_escribir(ruta, contenido) == -1) {
+        retornar Error(nuevo ErrorArchivo("No se pudo escribir el archivo: " + ruta, 2))
+    }
+    retornar Ok()
+}
+
+# Agrega texto al final del archivo (lo crea si no existe).
+funcion agregar_texto(ruta: Texto, contenido: Texto) -> Resultado<(), ErrorArchivo> {
+    si (_archivo_agregar(ruta, contenido) == -1) {
+        retornar Error(nuevo ErrorArchivo("No se pudo agregar a: " + ruta, 2))
+    }
+    retornar Ok()
+}
+
+# Agrega una línea al final del archivo.
+funcion agregar_linea(ruta: Texto, linea: Texto) -> Resultado<(), ErrorArchivo> {
+    retornar agregar_texto(ruta, linea + "\n")
+}
+
+funcion contar_lineas(ruta: Texto) -> Entero {
+    variable lineas = _archivo_leer(ruta)
+    si (lineas == -1) {
+        retornar 0
+    }
+    variable resultado = 0
+    variable partes = dividir(lineas, "\n")
+    variable i = 0
+    mientras (i < longitud(partes)) {
+        si (longitud(partes[i]) > 0) {
+            resultado = resultado + 1
+        }
+        i = i + 1
+    }
+    retornar resultado
+}
+
+# ═════════════════════════════════════════════════════════════════════════
+# Rutas y tamaños
+# ═════════════════════════════════════════════════════════════════════════
+
+# Rutas completas de las entradas de un directorio.
+funcion listar_rutas(directorio: Texto) -> Resultado<Arreglo<Texto>, ErrorArchivo> {
+    variable nombres = _directorio_listar(directorio)
+    si (nombres == -1) {
+        retornar Error(nuevo ErrorArchivo("No se pudo listar el directorio: " + directorio, 1))
+    }
+    variable res = []
+    variable lista = dividir(nombres, "\n")
+    variable i = 0
+    mientras (i < longitud(lista)) {
+        si (longitud(lista[i]) > 0) {
+            res.empujar(_ruta_unir(directorio, lista[i]))
+        }
+        i = i + 1
+    }
+    retornar Ok(res)
+}
+
+# Ruta en el directorio temporal del sistema.
+funcion ruta_temporal(nombre: Texto) -> Texto {
+    retornar _ruta_unir(_sistema_directorio_temporal(), nombre)
+}
+
+# Tamaño en bytes legible: "512 B", "1.5 KB", "3.2 MB".
+funcion tamano_legible(bytes: Entero) -> Texto {
+    si (bytes < 1024) {
+        retornar a_texto(bytes) + " B"
+    }
+    si (bytes < 1024 * 1024) {
+        retornar _con_un_decimal(bytes, 1024) + " KB"
+    }
+    si (bytes < 1024 * 1024 * 1024) {
+        retornar _con_un_decimal(bytes, 1024 * 1024) + " MB"
+    }
+    retornar _con_un_decimal(bytes, 1024 * 1024 * 1024) + " GB"
+}
+
+# Función interna: cociente con un decimal (`1536 / 1024` → "1.5").
+funcion _con_un_decimal(valor: Entero, divisor: Entero) -> Texto {
+    variable decimas = (valor * 10) / divisor
+    variable entero = decimas / 10
+    variable resto = decimas % 10
+    si (resto == 0) {
+        retornar a_texto(entero)
+    }
+    retornar a_texto(entero) + "." + a_texto(resto)
 }

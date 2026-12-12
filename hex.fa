@@ -386,59 +386,23 @@ funcion hex_a_texto(hex: Texto) -> Resultado<Texto, ErrorConversion> {
 
 # Operación Y bit a bit (AND) entre dos strings hex
 funcion y_bits(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(_y(va, vb), 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(_y(va, vb), 16)
 }
 
 # Operación O bit a bit (OR) entre dos strings hex
 funcion o_bits(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(_o(va, vb), 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(_o(va, vb), 16)
 }
 
 # Operación O exclusiva (XOR) bit a bit entre dos strings hex
 funcion xor_bits(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(_xor(va, vb), 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(_xor(va, vb), 16)
 }
 
 # Operación complemento (NOT) sobre un string hex
@@ -477,197 +441,87 @@ funcion desplazar_derecha(a: Texto, n: Entero) -> Resultado<Texto, ErrorConversi
 
 # Suma dos números hexadecimales
 funcion sumar(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(va + vb, 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(va + vb, 16)
 }
 
 # Resta dos números hexadecimales (a - b)
 funcion restar(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(va - vb, 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(va - vb, 16)
 }
 
 # Multiplica dos números hexadecimales
 funcion multiplicar(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar decimal_a_base_n(va * vb, 16) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar decimal_a_base_n(va * vb, 16)
 }
 
 # Divide dos números hexadecimales (cociente entero)
 funcion dividir_hex(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    si (vb == 0) {
+        retornar Error(nuevo ErrorConversion("División por cero", 6))
     }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> {
-                    si (vb == 0) {
-                        retornar Error(nuevo ErrorConversion("División por cero", 6))
-                    }
-                    retornar decimal_a_base_n(va / vb, 16)
-                }
-            }
-        }
-    }
+    retornar decimal_a_base_n(va / vb, 16)
 }
 
 # Módulo entre dos números hexadecimales
 funcion modulo(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    si (vb == 0) {
+        retornar Error(nuevo ErrorConversion("Módulo por cero", 7))
     }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> {
-                    si (vb == 0) {
-                        retornar Error(nuevo ErrorConversion("Módulo por cero", 7))
-                    }
-                    retornar decimal_a_base_n(va - ((va / vb) * vb), 16)
-                }
-            }
-        }
-    }
+    retornar decimal_a_base_n(va - ((va / vb) * vb), 16)
 }
 
 # Potencia: a^exp (exponente entero no negativo)
 funcion potencia(a: Texto, exp: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable base_n = hex_a_decimal(a)
-    variable exp_n = hex_a_decimal(exp)
-    coincidir (base_n) {
-        caso Error(e) -> { retornar Error(e) }
+    variable va = hex_a_decimal(a)?
+    variable ve = hex_a_decimal(exp)?
+    variable resultado = 1
+    variable i = 0
+    mientras (i < ve) {
+        resultado = resultado * va
+        i = i + 1
     }
-    coincidir (exp_n) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (base_n) {
-        caso Ok(va) -> {
-            coincidir (exp_n) {
-                caso Ok(ve) -> {
-                    variable resultado = 1
-                    variable i = 0
-                    mientras (i < ve) {
-                        resultado = resultado * va
-                        i = i + 1
-                    }
-                    retornar decimal_a_base_n(resultado, 16)
-                }
-            }
-        }
-    }
+    retornar decimal_a_base_n(resultado, 16)
 }
 
 # Máximo Común Divisor (algoritmo de Euclides)
 funcion mcd(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
+    variable x = hex_a_decimal(a)?
+    variable y = hex_a_decimal(b)?
+    mientras (y > 0) {
+        variable temp = y
+        variable resto = x - ((x / y) * y)
+        y = resto
+        x = temp
     }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> {
-                    variable x = va
-                    variable y = vb
-                    mientras (y > 0) {
-                        variable temp = y
-                        variable resto = x - ((x / y) * y)
-                        y = resto
-                        x = temp
-                    }
-                    retornar decimal_a_base_n(x, 16)
-                }
-            }
-        }
-    }
+    retornar decimal_a_base_n(x, 16)
 }
 
 # Mínimo Común Múltiplo
 funcion mcm(a: Texto, b: Texto) -> Resultado<Texto, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    si (va == 0 || vb == 0) {
+        retornar Ok("0")
     }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
+    variable x = va
+    variable y = vb
+    mientras (y > 0) {
+        variable temp = y
+        variable resto = x - ((x / y) * y)
+        y = resto
+        x = temp
     }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> {
-                    si (va == 0 || vb == 0) {
-                        retornar Ok("0")
-                    }
-
-                    # Calcular mcd primero
-                    variable x = va
-                    variable y = vb
-                    mientras (y > 0) {
-                        variable temp = y
-                        variable resto = x - ((x / y) * y)
-                        y = resto
-                        x = temp
-                    }
-                    retornar decimal_a_base_n((va / x) * vb, 16)
-                }
-            }
-        }
-    }
+    retornar decimal_a_base_n((va / x) * vb, 16)
 }
 
 # ═════════════════════════════════════════════════════════════════════════
@@ -689,59 +543,23 @@ funcion medir(a: Texto) -> Resultado<Entero, ErrorConversion> {
 
 # Compara si dos strings hex representan el mismo valor
 funcion iguales(a: Texto, b: Texto) -> Resultado<Booleano, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar Ok(va == vb) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar Ok(va == vb)
 }
 
 # Verdadero si a > b
 funcion mayor_que(a: Texto, b: Texto) -> Resultado<Booleano, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar Ok(va > vb) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar Ok(va > vb)
 }
 
 # Verdadero si a < b
 funcion menor_que(a: Texto, b: Texto) -> Resultado<Booleano, ErrorConversion> {
-    variable na = hex_a_decimal(a)
-    variable nb = hex_a_decimal(b)
-    coincidir (na) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (nb) {
-        caso Error(e) -> { retornar Error(e) }
-    }
-    coincidir (na) {
-        caso Ok(va) -> {
-            coincidir (nb) {
-                caso Ok(vb) -> { retornar Ok(va < vb) }
-            }
-        }
-    }
+    variable va = hex_a_decimal(a)?
+    variable vb = hex_a_decimal(b)?
+    retornar Ok(va < vb)
 }
 
 # ═════════════════════════════════════════════════════════════════════════

@@ -23,6 +23,7 @@
 # valores UTF-8 a la mitad.
 
 importar "std/colecciones"
+importar "std/texto"
 
 # ─── Clase Redis ────────────────────────────────────────────────────
 clase Redis {
@@ -57,13 +58,13 @@ funcion desconectar(cliente) {
 # ─── Codificación RESP ──────────────────────────────────────────────
 
 # Codifica un comando como array de bulk strings (la forma canónica de RESP).
-# `longitud(arg)` da bytes, que es justo lo que pide `$<largo>`.
+# `$<largo>` cuenta BYTES, igual que `Content-Length`: `longitud_utf8`.
 funcion _resp_codificar(argumentos) -> Texto {
     variable partes = ["*" + a_texto(longitud(argumentos)) + "\r\n"]
     variable i = 0
     mientras (i < longitud(argumentos)) {
         variable argumento = a_texto(argumentos[i])
-        partes = partes + ["$" + a_texto(longitud(argumento)) + "\r\n" + argumento + "\r\n"]
+        partes = partes + ["$" + a_texto(longitud_utf8(argumento)) + "\r\n" + argumento + "\r\n"]
         i = i + 1
     }
     retornar unir_elementos(partes, "")
@@ -74,7 +75,7 @@ funcion _resp_codificar(argumentos) -> Texto {
 # Corta la primera línea (`\r\n`) desde `pos`.
 # Devuelve {"linea": Texto, "fin": posición siguiente} o nulo si falta el fin.
 funcion _resp_linea(texto: Texto, pos: Entero) {
-    # Se pide de más (`longitud` da bytes ≥ caracteres) y `subcadena` recorta.
+    # `subcadena` recorta al largo real si se pide de más.
     variable resto = subcadena(texto, pos, longitud(texto) - pos)
     variable corte = indice_de(resto, "\r\n")
     si (corte < 0) {
@@ -92,7 +93,7 @@ funcion _caracteres_de_bytes(texto: Texto, pos: Entero, n_bytes: Entero) -> Ente
         si (longitud(c) == 0) {
             romper
         }
-        bytes = bytes + longitud(c)
+        bytes = bytes + longitud_utf8(c)
         caracteres = caracteres + 1
     }
     retornar caracteres
@@ -131,7 +132,7 @@ funcion _resp_parsear(texto: Texto, pos: Entero) {
         }
         variable n_caracteres = _caracteres_de_bytes(texto, despues, n_bytes)
         variable carga = subcadena(texto, despues, n_caracteres)
-        si (longitud(carga) < n_bytes) {
+        si (longitud_utf8(carga) < n_bytes) {
             # Falta el cuerpo completo: se pide más al socket.
             retornar nulo
         }

@@ -1,17 +1,86 @@
-/// Asegura que una condición sea verdadera
-/// Si es falsa, detiene la ejecución del test con un error
-/// Uso: asegurar(condicion)
-/// Ejemplo: asegurar(suma(2, 2) == 4)
+# módulo: prueba
+# Aserciones para tests escritos en Forja.
+#
+# Uso: importar std/prueba
+#
+# `asegurar` es la aserción canónica: el transpilador la convierte en `assert!`
+# al correr `forja test`, y en la VM corta el test escribiendo el mensaje.
+# El resto de las aserciones arman un mensaje útil y delegan en `asegurar`.
+
+importar std/colecciones
+
+# Asegura que una condición sea verdadera.
+# Uso: asegurar(condicion)
+# Ejemplo: asegurar(suma(2, 2) == 4)
 funcion asegurar(condicion) {
     si (no condicion) {
         retornar error_verificacion("La aserción falló")
     }
 }
 
-/// Función interna para reportar error de aserción
+# Asegura igualdad por contenido (arreglos y mapas incluidos).
+funcion asegurar_igual(nombre, obtenido, esperado) {
+    si (no iguales(obtenido, esperado)) {
+        retornar error_verificacion(nombre + ": se esperaba " + a_texto(esperado) + " y llegó " + a_texto(obtenido))
+    }
+}
+
+# Asegura que el texto contenga el fragmento.
+funcion asegurar_contiene(nombre, texto, fragmento) {
+    si (no contiene(a_texto(texto), a_texto(fragmento))) {
+        retornar error_verificacion(nombre + ": '" + a_texto(texto) + "' no contiene '" + a_texto(fragmento) + "'")
+    }
+}
+
+# Asegura que el valor sea un Error/Ninguno.
+funcion asegurar_error(nombre, valor) {
+    variable partes = partir_resultado(valor)
+    si (partes[0]) {
+        retornar error_verificacion(nombre + ": se esperaba un error y llegó un valor válido")
+    }
+}
+
+# Asegura que el valor no sea nulo ni Error/Ninguno.
+funcion asegurar_alguno(nombre, valor) {
+    si (valor == nulo) {
+        retornar error_verificacion(nombre + ": el valor es nulo")
+    }
+    variable partes = partir_resultado(valor)
+    si (no partes[0]) {
+        retornar error_verificacion(nombre + ": no hay valor válido")
+    }
+}
+
+# Asegura que dos decimales estén a menos de `tolerancia`.
+funcion asegurar_cerca(nombre, obtenido, esperado, tolerancia) {
+    variable diferencia = obtenido - esperado
+    si (diferencia < 0) {
+        diferencia = -diferencia
+    }
+    si (diferencia > tolerancia) {
+        retornar error_verificacion(nombre + ": se esperaba ~" + a_texto(esperado) + " y llegó " + a_texto(obtenido))
+    }
+}
+
+# Falla el test con un mensaje propio.
+funcion fallar(mensaje) {
+    retornar error_verificacion(mensaje)
+}
+
+# Función interna para reportar error de aserción.
 funcion error_verificacion(mensaje) {
     // En la transpilación a Rust, esto se convierte en panic!
     // En VM, lanza una excepción que detiene el test
     escribir("❌ " + mensaje)
     retornar falso
+}
+
+# Función interna: [éxito, valor, error].
+funcion partir_resultado(valor) {
+    coincidir (valor) {
+        caso Error(e) -> { retornar [falso, nulo, e] }
+        caso Ok(v) -> { retornar [verdadero, v, nulo] }
+        caso Alguno(v) -> { retornar [verdadero, v, nulo] }
+        caso _ -> { retornar [verdadero, valor, nulo] }
+    }
 }

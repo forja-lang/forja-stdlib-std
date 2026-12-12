@@ -3,6 +3,7 @@
 # Uso: importar std/log
 
 importar std/resultado
+importar std/colecciones
 
 clase ErrorLog {
     mensaje: Texto;
@@ -35,4 +36,38 @@ funcion error(mensaje: Texto) {
 
 funcion critico(mensaje: Texto) {
     _log_escribir("CRITICAL", mensaje);
+}
+
+# ── Logging con campos ──────────────────────────────────────────────
+# Formato: mensaje clave=valor clave2=valor2 (claves ordenadas).
+
+funcion _formatear_campos(mensaje, campos) {
+    variable linea = mensaje
+    variable ks = claves(campos)
+    variable i = 0
+    mientras (i < longitud(ks)) {
+        linea = linea + " " + ks[i] + "=" + a_texto(campos[ks[i]])
+        i = i + 1
+    }
+    retornar linea
+}
+
+funcion depurar_con(mensaje: Texto, campos) {
+    _log_escribir("DEBUG", _formatear_campos(mensaje, campos))
+}
+
+funcion informacion_con(mensaje: Texto, campos) {
+    _log_escribir("INFO", _formatear_campos(mensaje, campos))
+}
+
+funcion advertencia_con(mensaje: Texto, campos) {
+    _log_escribir("ADVERTENCIA", _formatear_campos(mensaje, campos))
+}
+
+funcion error_con(mensaje: Texto, campos) {
+    _log_escribir("ERROR", _formatear_campos(mensaje, campos))
+}
+
+funcion critico_con(mensaje: Texto, campos) {
+    _log_escribir("CRITICAL", _formatear_campos(mensaje, campos))
 }

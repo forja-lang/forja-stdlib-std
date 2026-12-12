@@ -1,0 +1,22 @@
+# Tests de std/log (se ejecutan con la VM). La salida va a stderr.
+importar "std/log"
+importar "std/tests/arnes"
+
+log.configurar("DEBUG", "")
+log.depurar("mensaje de prueba")
+log.informacion("mensaje de prueba")
+log.advertencia("mensaje de prueba")
+log.error("mensaje de prueba")
+log.critico("mensaje de prueba")
+log.depurar_con("con campos", {"a": 1, "b": "x"})
+log.informacion_con("con campos", {})
+log.advertencia_con("con campos", {"n": 2})
+log.error_con("con campos", {"n": 3})
+log.critico_con("con campos", {"n": 4})
+# Filtrar por nivel no debe romper nada
+log.configurar("ERROR", "")
+log.depurar("no debería salir")
+log.configurar("INFO", "")
+comprobar("los cinco niveles se ejecutan", verdadero)
+
+resumen()

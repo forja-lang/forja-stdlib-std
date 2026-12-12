@@ -1,0 +1,24 @@
+# Tests de std/ffi (se ejecutan con la VM).
+importar "std/ffi"
+importar "std/tests/arnes"
+importar "std/resultado"
+
+# Sin `importar externa`, ninguna librería está cargada.
+comprobar("esta_cargada: falsa al inicio", !ffi.esta_cargada("no_existe.dll"))
+variable res = ffi.liberar("no_existe.dll")
+comprobar("liberar una librería ausente falla", es_error(res))
+
+# En Windows se puede cargar una DLL del sistema; en otras plataformas se
+# prueba con libc, que existe pero puede no resolver por nombre simple.
+variable ruta = "kernel32.dll"
+variable carga = ffi.cargar_libreria(ruta)
+si (es_ok(carga)) {
+    comprobar("cargar_libreria marca la librería", ffi.esta_cargada(ruta))
+    variable lib = ffi.liberar(ruta)
+    comprobar("liberar_libreria la descarga", es_ok(lib))
+    comprobar("ya no está cargada", !ffi.esta_cargada(ruta))
+} sino {
+    comprobar("cargar_libreria devuelve Error si no existe", !ffi.esta_cargada(ruta))
+}
+
+resumen()

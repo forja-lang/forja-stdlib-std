@@ -297,3 +297,259 @@ funcion iguales(a, b) {
     }
     retornar falso
 }
+
+# ═══════════════════════════════════════════════════════════════
+# ARREGLO — Acceso, transformación y agrupación
+# ═══════════════════════════════════════════════════════════════
+
+# Primer elemento, o nulo si el arreglo está vacío.
+funcion primero(arr) {
+    retornar primero_o(arr, nulo)
+}
+
+funcion primero_o(arr, por_defecto) {
+    si (longitud(arr) == 0) {
+        retornar por_defecto
+    }
+    retornar arr[0]
+}
+
+# Último elemento, o nulo si el arreglo está vacío.
+funcion ultimo(arr) {
+    retornar ultimo_o(arr, nulo)
+}
+
+funcion ultimo_o(arr, por_defecto) {
+    si (longitud(arr) == 0) {
+        retornar por_defecto
+    }
+    retornar arr[longitud(arr) - 1]
+}
+
+# Verdadero si el arreglo contiene el valor (comparación por contenido).
+funcion contiene_valor(arr, valor) {
+    retornar indice_de_valor(arr, valor) >= 0
+}
+
+# Índice de la primera aparición del valor, o -1 si no está.
+funcion indice_de_valor(arr, valor) {
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        si (iguales(arr[i], valor)) {
+            retornar i
+        }
+        i = i + 1
+    }
+    retornar -1
+}
+
+# Aplica callback y aplana un nivel.
+# Ejemplo: plano_mapa([1,2], func(x) { [x, x] }) → [1,1,2,2]
+funcion plano_mapa(arr, callback) {
+    retornar aplanar(mapa(arr, callback))
+}
+
+# Ordena por una clave calculada (insertion sort, estable).
+# Ejemplo: ordenar_por([{"n":2},{"n":1}], func(x) { x["n"] })
+funcion ordenar_por(arr, callback) {
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable elemento = arr[i]
+        variable clave = callback(elemento)
+        variable j = longitud(res)
+        mientras (j > 0 && callback(res[j - 1]) > clave) {
+            j = j - 1
+        }
+        res.empujar(elemento)
+        variable k = longitud(res) - 1
+        mientras (k > j) {
+            res[k] = res[k - 1]
+            k = k - 1
+        }
+        res[j] = elemento
+        i = i + 1
+    }
+    retornar res
+}
+
+# Agrupa en un mapa: clave del callback → arreglo de elementos.
+# Ejemplo: agrupar_por([1,2,3,4], func(x) { x % 2 }) → {"0":[2,4], "1":[1,3]}
+funcion agrupar_por(arr, callback) {
+    variable res = {}
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable clave = a_texto(callback(arr[i]))
+        variable grupo = res[clave]
+        si (grupo == nulo) {
+            grupo = []
+        }
+        grupo.empujar(arr[i])
+        res[clave] = grupo
+        i = i + 1
+    }
+    retornar res
+}
+
+# Cuenta elementos por clave del callback.
+# Ejemplo: contar_por([1,2,3], func(x) { x % 2 }) → {"0":1, "1":2}
+funcion contar_por(arr, callback) {
+    variable res = {}
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable clave = a_texto(callback(arr[i]))
+        variable actual = res[clave]
+        si (actual == nulo) {
+            actual = 0
+        }
+        res[clave] = actual + 1
+        i = i + 1
+    }
+    retornar res
+}
+
+# Parte en dos arreglos: [los que cumplen, los que no].
+funcion particionar(arr, callback) {
+    variable cumplen = []
+    variable resto = []
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        si (callback(arr[i])) {
+            cumplen.empujar(arr[i])
+        } sino {
+            resto.empujar(arr[i])
+        }
+        i = i + 1
+    }
+    retornar [cumplen, resto]
+}
+
+# Empareja dos arreglos hasta el más corto: [[a0,b0], [a1,b1], ...].
+funcion emparejar(a, b) {
+    variable res = []
+    variable n = longitud(a)
+    si (longitud(b) < n) {
+        n = longitud(b)
+    }
+    variable i = 0
+    mientras (i < n) {
+        res.empujar([a[i], b[i]])
+        i = i + 1
+    }
+    retornar res
+}
+
+# Primeros n elementos (o todos si hay menos).
+funcion tomar(arr, n) {
+    retornar segmento(arr, 0, n)
+}
+
+# Todos menos los primeros n.
+funcion saltar(arr, n) {
+    retornar segmento(arr, n, longitud(arr))
+}
+
+# Divide en trozos de hasta `tamano` elementos.
+funcion trocear(arr, tamano) {
+    variable res = []
+    si (tamano <= 0) {
+        retornar res
+    }
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable fin = i + tamano
+        si (fin > longitud(arr)) {
+            fin = longitud(arr)
+        }
+        variable trozo = segmento(arr, i, fin)
+        res.empujar(trozo)
+        i = fin
+    }
+    retornar res
+}
+
+# Arreglo [inicio, inicio+paso, ...) hasta `fin` (exclusivo).
+# Ejemplo: rango(0, 6, 2) → [0,2,4]
+funcion rango(inicio, fin, paso) {
+    variable res = []
+    si (paso == 0) {
+        retornar res
+    }
+    variable i = inicio
+    mientras ((paso > 0 && i < fin) || (paso < 0 && i > fin)) {
+        res.empujar(i)
+        i = i + paso
+    }
+    retornar res
+}
+
+# Arreglo con `veces` copias de valor.
+funcion repetir_valor(valor, veces) {
+    variable res = []
+    variable i = 0
+    mientras (i < veces) {
+        res.empujar(valor)
+        i = i + 1
+    }
+    retornar res
+}
+
+# Aplana a cualquier profundidad.
+funcion aplanar_profundo(arr) {
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable elem = arr[i]
+        si (tipo(elem) == "arreglo") {
+            variable internos = aplanar_profundo(elem)
+            variable j = 0
+            mientras (j < longitud(internos)) {
+                res.empujar(internos[j])
+                j = j + 1
+            }
+        } sino {
+            res.empujar(elem)
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+# ═══════════════════════════════════════════════════════════════
+# MAPA — Acceso y transformación
+# ═══════════════════════════════════════════════════════════════
+
+# Valor de la clave, o `por_defecto` si no existe.
+funcion obtener_o(mapa, clave, por_defecto) {
+    variable valor = mapa[clave]
+    si (valor == nulo) {
+        retornar por_defecto
+    }
+    retornar valor
+}
+
+# Nuevo mapa con valores como claves y claves como valores (a_texto).
+funcion invertir_mapa(mapa) {
+    variable res = {}
+    variable p = pares(mapa)
+    variable i = 0
+    mientras (i < longitud(p)) {
+        res[a_texto(p[i][1])] = p[i][0]
+        i = i + 1
+    }
+    retornar res
+}
+
+# Nuevo mapa sin las claves indicadas.
+funcion quitar_claves(mapa, claves_a_quitar) {
+    variable res = {}
+    variable p = pares(mapa)
+    variable i = 0
+    mientras (i < longitud(p)) {
+        si (!contiene_valor(claves_a_quitar, p[i][0])) {
+            res[p[i][0]] = p[i][1]
+        }
+        i = i + 1
+    }
+    retornar res
+}

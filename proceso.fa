@@ -23,13 +23,46 @@ clase SalidaProceso {
 }
 
 funcion ejecutar(comando: Texto) -> Resultado<SalidaProceso, ErrorProceso> {
-    retornar _proceso_ejecutar(comando, "", "")
+    retornar Ok(_proceso_ejecutar(comando, "", ""))
 }
 
 funcion ejecutar_con_stdin(comando: Texto, entrada: Texto) -> Resultado<SalidaProceso, ErrorProceso> {
-    retornar _proceso_ejecutar(comando, entrada, "")
+    retornar Ok(_proceso_ejecutar(comando, entrada, ""))
 }
 
 funcion ejecutar_en_dir(comando: Texto, dir: Texto) -> Resultado<SalidaProceso, ErrorProceso> {
-    retornar _proceso_ejecutar(comando, "", dir)
+    retornar Ok(_proceso_ejecutar(comando, "", dir))
+}
+
+# PID de este proceso.
+funcion pid_actual() -> Entero {
+    retornar _proceso_pid_actual()
+}
+
+# Verdadero si el proceso sigue vivo (señal 0 / OpenProcess).
+funcion esta_ejecutando(pid: Entero) -> Booleano {
+    retornar _proceso_esta_ejecutando(pid)
+}
+
+# Código de salida de un comando, sin exponer stdout/stderr.
+funcion codigo_salida(comando: Texto) -> Entero {
+    variable salida = _proceso_ejecutar(comando, "", "")
+    retornar salida.codigo_salida
+}
+
+# Sólo el stdout de un comando.
+funcion stdout(comando: Texto) -> Texto {
+    variable salida = _proceso_ejecutar(comando, "", "")
+    retornar salida.stdout
+}
+
+# Sólo el stderr de un comando.
+funcion stderr(comando: Texto) -> Texto {
+    variable salida = _proceso_ejecutar(comando, "", "")
+    retornar salida.stderr
+}
+
+# Verdadero si el comando termina con código 0.
+funcion tuvo_exito(comando: Texto) -> Booleano {
+    retornar codigo_salida(comando) == 0
 }

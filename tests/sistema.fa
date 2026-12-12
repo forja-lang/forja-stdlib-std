@@ -1,0 +1,23 @@
+# Tests de std/sistema (se ejecutan con la VM).
+importar "std/sistema"
+importar "std/tests/arnes"
+importar "std/resultado"
+
+comprobar("argumentos es un arreglo", tipo(sistema.argumentos()) == "arreglo")
+comprobar("hostname no está vacío", longitud(sistema.hostname()) > 0)
+comprobar("usuario es texto", tipo(sistema.usuario()) == "texto")
+comprobar("al menos un CPU", sistema.cpus() >= 1)
+comprobar("directorio_temporal no está vacío", longitud(sistema.directorio_temporal()) > 0)
+comprobar("directorio_temporal no termina en barra", !termina_con(sistema.directorio_temporal(), "/"))
+
+variable so = sistema.sistema_operativo()
+comprobar("sistema_operativo no está vacío", longitud(so) > 0)
+comprobar("es_windows concuerda con el SO", sistema.es_windows() == (so == "windows"))
+
+comprobar("tiempo_ms es razonable", sistema.tiempo_ms() > 1600000000000)
+comprobar("timestamp_segundos es razonable", sistema.timestamp_segundos() > 1600000000)
+
+comprobar_texto("variable_entorno_o usa el default", sistema.variable_entorno_o("FORJA_NO_EXISTE_XYZ", "defecto"), "defecto")
+comprobar("variable_entorno inexistente es Nada", !es_ok(sistema.variable_entorno("FORJA_NO_EXISTE_XYZ")))
+
+resumen()

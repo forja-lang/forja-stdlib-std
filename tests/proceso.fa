@@ -1,0 +1,19 @@
+# Tests de std/proceso (se ejecutan con la VM).
+importar "std/proceso"
+importar "std/tests/arnes"
+
+variable pid = proceso.pid_actual()
+comprobar("pid_actual es positivo", pid > 0)
+comprobar("esta_ejecutando el propio proceso", proceso.esta_ejecutando(pid))
+comprobar("esta_ejecutando(0) es falso", !proceso.esta_ejecutando(0))
+
+variable salida = ok(proceso.ejecutar("echo forja"))
+comprobar_texto("ejecutar: stdout", recortar(salida.stdout), "forja")
+comprobar_igual("ejecutar: codigo", salida.codigo_salida, 0)
+comprobar_texto("stderr vacío", salida.stderr, "")
+
+comprobar("tuvo_exito", proceso.tuvo_exito("echo ok"))
+comprobar("codigo_salida", proceso.codigo_salida("exit 3") == 3)
+comprobar_texto("stdout()", recortar(proceso.stdout("echo hola")), "hola")
+
+resumen()

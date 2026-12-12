@@ -117,3 +117,85 @@ funcion formato_corto(ts: Entero) -> Texto {
     variable c = _fecha_desde_timestamp(ts).dividir("|")
     retornar _fmt(c[2],2) + "/" + _fmt(c[1],2) + "/" + _fmt(c[0],4)
 }
+
+# ── Utilidades de fecha ─────────────────────────────────────────────
+
+# Timestamp Unix actual (segundos).
+funcion timestamp_actual() -> Entero {
+    retornar tiempo_actual()
+}
+
+funcion sumar_segundos(ts: Entero, segundos: Entero) -> Entero {
+    retornar ts + segundos
+}
+
+funcion sumar_dias(ts: Entero, dias: Entero) -> Entero {
+    retornar ts + dias * 86400
+}
+
+funcion sumar_horas(ts: Entero, horas: Entero) -> Entero {
+    retornar ts + horas * 3600
+}
+
+# Segundos entre `a` y `b` (positivo si `b` es posterior).
+funcion diferencia_segundos(a: Entero, b: Entero) -> Entero {
+    retornar b - a
+}
+
+# Días completos entre dos timestamps.
+funcion diferencia_dias(a: Entero, b: Entero) -> Entero {
+    retornar (b - a) / 86400
+}
+
+# Timestamp de las 00:00:00 del día de `ts`.
+funcion inicio_del_dia(ts: Entero) -> Entero {
+    retornar ts - (ts % 86400)
+}
+
+funcion es_bisiesto(anio: Entero) -> Booleano {
+    si (anio % 4 != 0) { retornar falso }
+    si (anio % 100 != 0) { retornar verdadero }
+    retornar anio % 400 == 0
+}
+
+funcion dias_del_mes(anio: Entero, mes: Entero) -> Entero {
+    si (mes == 2) {
+        si (es_bisiesto(anio)) { retornar 29 }
+        retornar 28
+    }
+    si (mes == 4 || mes == 6 || mes == 9 || mes == 11) {
+        retornar 30
+    }
+    si (mes >= 1 && mes <= 12) {
+        retornar 31
+    }
+    retornar 0
+}
+
+# Componentes de un timestamp como mapa.
+# Claves: anio, mes, dia, hora, minuto, segundo, dia_semana, mes_nombre.
+funcion componentes(ts: Entero) -> Mapa<Texto, Texto> {
+    variable c = _fecha_desde_timestamp(ts).dividir("|")
+    variable res = {}
+    res["anio"] = c[0]
+    res["mes"] = c[1]
+    res["dia"] = c[2]
+    res["hora"] = c[3]
+    res["minuto"] = c[4]
+    res["segundo"] = c[5]
+    res["dia_semana"] = c[6]
+    res["mes_nombre"] = c[7]
+    retornar res
+}
+
+# Verdadero si `ts` cae sábado o domingo.
+funcion es_fin_de_semana(ts: Entero) -> Booleano {
+    variable dia = componentes(ts)["dia_semana"]
+    retornar dia == "sábado" || dia == "domingo"
+}
+
+# Texto ISO-8601: "2024-05-01T13:04:05".
+funcion iso(ts: Entero) -> Texto {
+    variable c = _fecha_desde_timestamp(ts).dividir("|")
+    retornar _fmt(c[0], 4) + "-" + _fmt(c[1], 2) + "-" + _fmt(c[2], 2) + "T" + _fmt(c[3], 2) + ":" + _fmt(c[4], 2) + ":" + _fmt(c[5], 2)
+}

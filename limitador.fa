@@ -13,6 +13,8 @@
 # En memoria del proceso (con `hilo {}` no se comparte; ver N11 del plan web).
 # Base para rate limiting de login, de API y de formularios.
 
+importar "std/colecciones"
+
 # ─── Clase ──────────────────────────────────────────────────────────
 clase Limitador {
     maximo

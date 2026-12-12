@@ -85,3 +85,43 @@ funcion sistema_operativo() -> Texto {
 funcion version_forja() -> Texto {
     retornar "0.1.0"
 }
+
+# ── Entorno de la máquina ───────────────────────────────────────────
+
+# Valor de la variable de entorno o `por_defecto` si no está definida.
+funcion variable_entorno_o(nombre: Texto, por_defecto: Texto) -> Texto {
+    variable valor = _sistema_variable_entorno(nombre)
+    si (valor == nulo || valor == "") {
+        retornar por_defecto
+    }
+    retornar valor
+}
+
+# Nombre de la máquina (COMPUTERNAME en Windows, HOSTNAME en Unix).
+funcion hostname() -> Texto {
+    retornar _sistema_hostname()
+}
+
+# Usuario que ejecuta el proceso (USER / USERNAME).
+funcion usuario() -> Texto {
+    retornar _sistema_usuario()
+}
+
+# Cantidad de hilos de CPU disponibles.
+funcion cpus() -> Entero {
+    retornar _sistema_cpus()
+}
+
+# Directorio temporal del sistema, sin separador final.
+funcion directorio_temporal() -> Texto {
+    retornar _sistema_directorio_temporal()
+}
+
+funcion es_windows() -> Booleano {
+    retornar sistema_operativo() == "windows"
+}
+
+# Timestamp Unix en segundos (los milisegundos de `tiempo_ms` / 1000).
+funcion timestamp_segundos() -> Entero {
+    retornar tiempo_ms() / 1000
+}

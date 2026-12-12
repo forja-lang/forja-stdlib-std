@@ -18,6 +18,13 @@ clase ReportePerfilado {
     tiempo_total_ms: Entero;
     iteraciones: Entero;
     tiempo_medio_us: Entero;
+
+    constructor(etiqueta: Texto, tiempo_total_ms: Entero, iteraciones: Entero, tiempo_medio_us: Entero) {
+        este.etiqueta = etiqueta
+        este.tiempo_total_ms = tiempo_total_ms
+        este.iteraciones = iteraciones
+        este.tiempo_medio_us = tiempo_medio_us
+    }
 }
 
 funcion iniciar(etiqueta: Texto) {
@@ -25,9 +32,33 @@ funcion iniciar(etiqueta: Texto) {
 }
 
 funcion detener(etiqueta: Texto) -> Resultado<ReportePerfilado, ErrorPerfilado> {
-    retornar _perfilado_detener(etiqueta);
+    variable reporte = _perfilado_detener(etiqueta)
+    si (tipo(reporte) != "objeto") {
+        retornar Error(nuevo ErrorPerfilado("No se pudo medir: " + etiqueta, 1))
+    }
+    retornar Ok(reporte)
 }
 
 funcion reportes() -> Arreglo<ReportePerfilado> {
     retornar _perfilado_reportes();
+}
+
+# Mide un bloque repitiéndolo `iteraciones` veces y arma el reporte.
+# Ejemplo: perfilado.medir("suma", 1000, func() { suma(1, 2) })
+funcion medir(etiqueta: Texto, iteraciones: Entero, bloque) -> Resultado<ReportePerfilado, ErrorPerfilado> {
+    si (iteraciones <= 0) {
+        retornar Error(nuevo ErrorPerfilado("Las iteraciones deben ser > 0", 2))
+    }
+    variable inicio = _sistema_tiempo_ms()
+    variable i = 0
+    mientras (i < iteraciones) {
+        bloque()
+        i = i + 1
+    }
+    variable total = _sistema_tiempo_ms() - inicio
+    variable medio_us = 0
+    si (total > 0) {
+        medio_us = (total * 1000) / iteraciones
+    }
+    retornar Ok(nuevo ReportePerfilado(etiqueta, total, iteraciones, medio_us))
 }

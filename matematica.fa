@@ -3,6 +3,8 @@
 # 
 # Uso: importar std/matematica
 
+importar std/colecciones
+
 # Valor absoluto de un número
 funcion absoluto(x) {
     si (x < 0) {
@@ -73,11 +75,15 @@ funcion es_impar(n) {
     retornar (n % 2) != 0
 }
 
-# Redondea un número al entero más cercano
+# Redondea al entero más cercano (mitades hacia afuera de cero).
 funcion redondear(x) {
-    # Para números positivos: suma 0.5 y trunca
-    # Pero como trabajamos con enteros, retornamos x
-    retornar x
+    si (tipo(x) != "flotante") {
+        retornar x
+    }
+    si (x >= 0) {
+        retornar a_entero(x + 0.5)
+    }
+    retornar a_entero(x - 0.5)
 }
 
 # Suma todos los elementos de un array
@@ -94,12 +100,12 @@ funcion suma_array(arr) {
 
 # Calcula el promedio de los elementos de un array
 funcion promedio(arr) {
-    variable suma = suma_array(arr)
-    variable largo = arr.longitud()
+    variable largo = longitud(arr)
     si (largo == 0) {
         retornar 0
     }
-    retornar suma / largo
+    variable total = suma_array(arr)
+    retornar a_flotante(total) / largo
 }
 
 # Máximo Común Divisor (algoritmo de Euclides)
@@ -226,4 +232,236 @@ funcion exacto_potencia(base: Exacto, exp: Exacto) -> Exacto {
     }
     
     retornar res
+}
+
+# ── Estadística ──────────────────────────────────────────────────────
+
+# Signo: -1, 0 o 1.
+funcion signo(x) {
+    si (x > 0) { retornar 1 }
+    si (x < 0) { retornar -1 }
+    retornar 0
+}
+
+# Producto de todos los elementos (1 si el arreglo está vacío).
+funcion producto_array(arr) {
+    variable res = 1
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        res = res * arr[i]
+        i = i + 1
+    }
+    retornar res
+}
+
+# Mayor elemento (0 si el arreglo está vacío).
+funcion maximo_array(arr) {
+    si (longitud(arr) == 0) {
+        retornar 0
+    }
+    variable res = arr[0]
+    variable i = 1
+    mientras (i < longitud(arr)) {
+        si (arr[i] > res) {
+            res = arr[i]
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+# Menor elemento (0 si el arreglo está vacío).
+funcion minimo_array(arr) {
+    si (longitud(arr) == 0) {
+        retornar 0
+    }
+    variable res = arr[0]
+    variable i = 1
+    mientras (i < longitud(arr)) {
+        si (arr[i] < res) {
+            res = arr[i]
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+# Mediana (promedio de los centrales si la cantidad es par).
+funcion mediana(arr) {
+    variable n = longitud(arr)
+    si (n == 0) {
+        retornar 0
+    }
+    variable ordenado = ordenar(arr)
+    variable medio = n / 2
+    si (n % 2 == 1) {
+        retornar a_flotante(ordenado[medio])
+    }
+    retornar (a_flotante(ordenado[medio - 1]) + a_flotante(ordenado[medio])) / 2
+}
+
+# Valor más repetido (el primero en lograrlo si hay empate).
+funcion moda(arr) {
+    variable mejor = nulo
+    variable mejor_conteo = 0
+    variable i = 0
+    mientras (i < longitud(arr)) {
+        variable conteo = 0
+        variable j = 0
+        mientras (j < longitud(arr)) {
+            si (arr[j] == arr[i]) {
+                conteo = conteo + 1
+            }
+            j = j + 1
+        }
+        si (conteo > mejor_conteo) {
+            mejor_conteo = conteo
+            mejor = arr[i]
+        }
+        i = i + 1
+    }
+    retornar mejor
+}
+
+# Varianza poblacional.
+funcion varianza(arr) {
+    variable n = longitud(arr)
+    si (n == 0) {
+        retornar 0
+    }
+    variable media = promedio(arr)
+    variable acumulado = 0.0
+    variable i = 0
+    mientras (i < n) {
+        variable d = a_flotante(arr[i]) - media
+        acumulado = acumulado + d * d
+        i = i + 1
+    }
+    retornar acumulado / n
+}
+
+funcion desviacion_estandar(arr) {
+    retornar raiz_cuadrada(varianza(arr))
+}
+
+# ── Enteros ──────────────────────────────────────────────────────────
+
+funcion es_primo(n) {
+    si (n < 2) { retornar falso }
+    si (n < 4) { retornar verdadero }
+    si (n % 2 == 0) { retornar falso }
+    variable i = 3
+    mientras (i * i <= n) {
+        si (n % i == 0) {
+            retornar falso
+        }
+        i = i + 2
+    }
+    retornar verdadero
+}
+
+# Arreglo con todos los primos en [2, n].
+funcion primos_hasta(n) {
+    variable res = []
+    variable i = 2
+    mientras (i <= n) {
+        si (es_primo(i)) {
+            res.empujar(i)
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+funcion fibonacci(n) {
+    si (n <= 0) { retornar 0 }
+    variable a = 0
+    variable b = 1
+    variable i = 2
+    mientras (i <= n) {
+        variable t = a + b
+        a = b
+        b = t
+        i = i + 1
+    }
+    retornar b
+}
+
+# base^exp mod modulo (exponenciación binaria).
+funcion potencia_modular(base, exp, modulo) {
+    si (modulo <= 0) { retornar 0 }
+    variable res = 1 % modulo
+    variable b = base % modulo
+    variable e = exp
+    mientras (e > 0) {
+        si (e % 2 == 1) {
+            res = (res * b) % modulo
+        }
+        e = e / 2
+        b = (b * b) % modulo
+    }
+    retornar res
+}
+
+funcion suma_digitos(n) {
+    variable x = absoluto(n)
+    variable suma = 0
+    mientras (x > 0) {
+        suma = suma + (x % 10)
+        x = x / 10
+    }
+    retornar suma
+}
+
+# Coeficiente binomial C(n, k).
+funcion combinaciones(n, k) {
+    si (k < 0 || k > n) {
+        retornar 0
+    }
+    variable j = k
+    si (n - k < j) {
+        j = n - k
+    }
+    variable res = 1
+    variable i = 0
+    mientras (i < j) {
+        res = (res * (n - i)) / (i + 1)
+        i = i + 1
+    }
+    retornar res
+}
+
+# ── Reales ───────────────────────────────────────────────────────────
+
+# Raíz cuadrada por Newton-Raphson (0 para negativos).
+funcion raiz_cuadrada(x) {
+    si (x <= 0) { retornar 0 }
+    variable estimado = a_flotante(x)
+    si (estimado > 1) {
+        estimado = estimado / 2
+    }
+    variable i = 0
+    mientras (i < 40) {
+        estimado = (estimado + a_flotante(x) / estimado) / 2
+        i = i + 1
+    }
+    retornar estimado
+}
+
+# Redondea a `decimales` posiciones.
+funcion redondear_a(x, decimales) {
+    variable factor = potencia(10, decimales)
+    variable escalado = a_flotante(x) * factor
+    si (escalado >= 0) {
+        retornar a_flotante(a_entero(escalado + 0.5)) / factor
+    }
+    retornar a_flotante(a_entero(escalado - 0.5)) / factor
+}
+
+# Porcentaje de `parte` sobre `total` (0 si total es 0).
+funcion porcentaje(parte, total) {
+    si (total == 0) {
+        retornar 0
+    }
+    retornar a_flotante(parte) * 100 / a_flotante(total)
 }

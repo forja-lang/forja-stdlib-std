@@ -28,4 +28,30 @@ comprobar("construir incluye host", contiene(construida, "ejemplo.com"))
 comprobar("construir incluye ruta", contiene(construida, "/a"))
 comprobar("construir incluye query", contiene(construida, "x=1"))
 
+# ── Partes y query ───────────────────────────────────────────────────
+variable url_completa = "https://ejemplo.com:8443/api/tareas?estado=abierta&pagina=2"
+comprobar_texto("esquema_de", url.esquema_de(url_completa), "https")
+comprobar_texto("host_de", url.host_de(url_completa), "ejemplo.com")
+comprobar_igual("puerto_de", url.puerto_de(url_completa), 8443)
+comprobar_texto("ruta_de", url.ruta_de(url_completa), "/api/tareas")
+comprobar_texto("query_de", url.query_de(url_completa), "estado=abierta&pagina=2")
+comprobar_igual("puerto_de sin puerto", url.puerto_de("https://ejemplo.com/"), 0)
+comprobar("es_valida", url.es_valida(url_completa))
+comprobar("es_valida sin esquema es falso", !url.es_valida("ejemplo.com/x"))
+comprobar("es_valida sin host es falso", !url.es_valida("https:///x"))
+
+comprobar_texto("obtener_parametro", url.obtener_parametro(url_completa, "estado", ""), "abierta")
+comprobar_texto("obtener_parametro ausente", url.obtener_parametro(url_completa, "nada", "x"), "x")
+comprobar("con_parametro agrega", contiene(url.con_parametro("https://a.com/x", "q", "1"), "q=1"))
+comprobar("con_parametro reemplaza", contiene(url.con_parametro(url_completa, "estado", "cerrada"), "estado=cerrada"))
+comprobar("con_parametro no duplica", url.obtener_parametro(url.con_parametro(url_completa, "estado", "cerrada"), "estado", "") == "cerrada")
+comprobar("sin_parametro borra", !contiene(url.sin_parametro(url_completa, "pagina"), "pagina"))
+comprobar("sin_parametro deja el resto", contiene(url.sin_parametro(url_completa, "pagina"), "estado=abierta"))
+comprobar("sin_query", !contiene(url.sin_query(url_completa), "?"))
+
+comprobar_texto("unir_ruta absoluta", url.unir_ruta("https://a.com/api/x", "/otra"), "https://a.com/otra")
+comprobar_texto("unir_ruta relativa", url.unir_ruta("https://a.com/api/x", "y"), "https://a.com/api/y")
+comprobar_texto("unir_ruta con esquema", url.unir_ruta("https://a.com/x", "http://b.com/z"), "http://b.com/z")
+comprobar_texto("unir_ruta conserva puerto", url.unir_ruta("https://a.com:8443/api/x", "y"), "https://a.com:8443/api/y")
+
 resumen()

@@ -1,0 +1,18 @@
+# Tests de std/temporizador (se ejecutan con la VM).
+importar "std/temporizador"
+importar "std/tests/arnes"
+
+variable antes = temporizador.ahora_ms()
+variable t = temporizador.nuevo(20)
+comprobar("nuevo: duracion_ms", t.duracion_ms == 20)
+comprobar("nuevo: activo", t.activo)
+temporizador.dormir(5)
+variable despues = temporizador.ahora_ms()
+comprobar("el reloj avanza", despues >= antes)
+
+variable ms = temporizador.medir_bloque(func() { variable x = 1 })
+comprobar("medir_bloque devuelve un entero", tipo(ms) == "entero" && ms >= 0)
+comprobar("dentro_de con holgura", temporizador.dentro_de(5000, func() { variable y = 2 }))
+comprobar("dentro_de con margen cero", !temporizador.dentro_de(-1, func() { variable z = 3 }))
+
+resumen()

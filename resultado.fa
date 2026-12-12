@@ -45,3 +45,93 @@ funcion desenvolver_o(valor, por_defecto) {
 funcion desenvolver(valor) {
     retornar desenvolver_o(valor, nulo)
 }
+
+// ── Combinadores ─────────────────────────────────────────────────────
+// Todos aceptan Resultado u Opcion; tratan Ok/Alguno como éxito.
+
+// Aplica `callback` al contenido si hay éxito; si no, propaga tal cual.
+funcion mapear(valor, callback) {
+    coincidir (valor) {
+        caso Ok(v) -> { retornar Ok(callback(v)) }
+        caso Alguno(v) -> { retornar Alguno(callback(v)) }
+        caso _ -> { retornar valor }
+    }
+}
+
+// Aplica `callback` al error si lo hay; si no, deja el valor intacto.
+funcion mapear_error(valor, callback) {
+    coincidir (valor) {
+        caso Error(e) -> { retornar Error(callback(e)) }
+        caso _ -> { retornar valor }
+    }
+}
+
+// Encadena otra operación que también devuelve Resultado/Opcion.
+funcion encadenar(valor, callback) {
+    coincidir (valor) {
+        caso Ok(v) -> { retornar callback(v) }
+        caso Alguno(v) -> { retornar callback(v) }
+        caso _ -> { retornar valor }
+    }
+}
+
+// Resultado → Opcion: Ok(v) es Alguno(v), Error es Ninguno.
+funcion a_opcion(valor) {
+    coincidir (valor) {
+        caso Ok(v) -> { retornar Alguno(v) }
+        caso Alguno(v) -> { retornar Alguno(v) }
+        caso _ -> { retornar Ninguno() }
+    }
+}
+
+// Opcion → Resultado: Alguno(v) es Ok(v), Ninguno es Error(mensaje).
+funcion desde_opcion(valor, mensaje) {
+    coincidir (valor) {
+        caso Alguno(v) -> { retornar Ok(v) }
+        caso Ok(v) -> { retornar Ok(v) }
+        caso _ -> { retornar Error(mensaje) }
+    }
+}
+
+// Si no es Error/Ninguno, devuelve Error(mensaje).
+funcion como_error(valor, mensaje) {
+    coincidir (valor) {
+        caso Error(e) -> { retornar Error(e) }
+        caso _ -> { retornar Error(mensaje) }
+    }
+}
+
+// Devuelve [éxito, contenido_o_nulo, error_o_nulo].
+funcion partir(valor) {
+    coincidir (valor) {
+        caso Ok(v) -> { retornar [verdadero, v, nulo] }
+        caso Alguno(v) -> { retornar [verdadero, v, nulo] }
+        caso Error(e) -> { retornar [falso, nulo, e] }
+        caso _ -> { retornar [falso, nulo, nulo] }
+    }
+}
+
+// Resultado<(), Texto> a partir de una condición.
+funcion verificar_condicion(condicion, mensaje) {
+    si (condicion) {
+        retornar Ok()
+    }
+    retornar Error(mensaje)
+}
+
+// Junta un arreglo de Resultados: Ok(arreglo) o el primer Error.
+funcion recoger(valores) {
+    variable res = []
+    variable i = 0
+    mientras (i < longitud(valores)) {
+        variable it = valores[i]
+        coincidir (it) {
+            caso Error(e) -> { retornar Error(e) }
+            caso Ok(v) -> { res.empujar(v) }
+            caso Alguno(v) -> { res.empujar(v) }
+            caso _ -> { retornar Error("Ninguno en la posición " + a_texto(i)) }
+        }
+        i = i + 1
+    }
+    retornar Ok(res)
+}

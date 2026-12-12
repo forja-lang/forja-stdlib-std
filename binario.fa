@@ -1,6 +1,12 @@
 # módulo: binario
 # Empaquetado y desempaquetado binario (endianness, padding)
 # Uso: importar std/binario
+#
+# Los datos binarios viajan como texto HEX (2 caracteres por byte): así se
+# pueden guardar en un `Texto` sin perder bytes no UTF-8.
+#   empaquetar("blei", [65, 100]) → "4164000000"
+#   desempaquetar("blei", "4164000000") → [65, 100]
+#   a_hex / desde_hex operan sobre esa misma representación hex.
 
 importar std/resultado
 
@@ -14,11 +20,11 @@ clase ErrorBinario {
 }
 
 funcion empaquetar(formato: Texto, valores: Arreglo<Entero>) -> Resultado<Texto, ErrorBinario> {
-    retornar _binario_empaquetar(formato, valores);
+    retornar Ok(_binario_empaquetar(formato, valores));
 }
 
 funcion desempaquetar(formato: Texto, datos: Texto) -> Resultado<Arreglo<Entero>, ErrorBinario> {
-    retornar _binario_desempaquetar(formato, datos);
+    retornar Ok(_binario_desempaquetar(formato, datos));
 }
 
 funcion a_hex(datos: Texto) -> Texto {
@@ -26,9 +32,73 @@ funcion a_hex(datos: Texto) -> Texto {
 }
 
 funcion desde_hex(hex: Texto) -> Resultado<Texto, ErrorBinario> {
-    retornar _binario_desde_hex(hex);
+    retornar Ok(_binario_desde_hex(hex));
 }
 
 funcion tamano(formato: Texto) -> Entero {
     retornar _binario_tamano(formato);
+}
+
+# ═════════════════════════════════════════════════════════════════════════
+# Lectura y escritura de enteros por offset
+# ═════════════════════════════════════════════════════════════════════════
+
+# Función interna: código de formato del nativo para un entero de `tamano` bytes.
+funcion _codigo_entero(tamano: Entero, big_endian: Booleano) -> Texto {
+    variable base = ""
+    si (tamano == 1) { base = "b" }
+    si (tamano == 2) { base = "h" }
+    si (tamano == 4) { base = "i" }
+    si (tamano == 8) { base = "q" }
+    si (base == "") { retornar "" }
+    si (big_endian) { retornar "be" + base }
+    retornar "le" + base
+}
+
+# Serializa un entero en `tamano` bytes (1, 2, 4 u 8).
+funcion escribir_entero(valor: Entero, tamano: Entero, big_endian: Booleano) -> Resultado<Texto, ErrorBinario> {
+    variable formato = _codigo_entero(tamano, big_endian)
+    si (formato == "") {
+        retornar Error(nuevo ErrorBinario("Tamaño de entero inválido: " + a_texto(tamano), 2))
+    }
+    retornar Ok(_binario_empaquetar(formato, [valor]))
+}
+
+# Lee un entero de `tamano` bytes desde `offset` (offset en bytes).
+# Los datos binarios viajan como hex: cada byte son dos caracteres.
+funcion leer_entero(datos: Texto, offset: Entero, tamano: Entero, big_endian: Booleano) -> Resultado<Entero, ErrorBinario> {
+    variable formato = _codigo_entero(tamano, big_endian)
+    si (formato == "") {
+        retornar Error(nuevo ErrorBinario("Tamaño de entero inválido: " + a_texto(tamano), 2))
+    }
+    si (offset < 0 || (offset + tamano) * 2 > longitud(datos)) {
+        retornar Error(nuevo ErrorBinario("Lectura fuera de rango: offset " + a_texto(offset) + ", tamaño " + a_texto(tamano), 3))
+    }
+    variable trozo = subcadena(datos, offset * 2, tamano * 2)
+    variable valores = _binario_desempaquetar(formato, trozo)
+    retornar Ok(valores[0])
+}
+
+# ── Bytes y textos ──────────────────────────────────────────────────
+
+# Cantidad de bytes (los datos binarios son hex: 2 caracteres por byte).
+funcion longitud_bytes(datos: Texto) -> Entero {
+    retornar longitud(datos) / 2
+}
+
+funcion concatenar(partes: Arreglo<Texto>) -> Texto {
+    retornar unir_elementos(partes, "")
+}
+
+# Bytes de `datos` entre `offset` y `offset + cantidad` (en bytes).
+funcion tomar_bytes(datos: Texto, offset: Entero, cantidad: Entero) -> Texto {
+    variable total = longitud_bytes(datos)
+    si (offset < 0 || offset > total) {
+        retornar ""
+    }
+    variable fin = offset + cantidad
+    si (fin > total) {
+        fin = total
+    }
+    retornar subcadena(datos, offset * 2, (fin - offset) * 2)
 }

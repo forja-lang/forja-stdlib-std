@@ -10,6 +10,7 @@ importar "std/colecciones"
 importar "std/compartido"
 importar "std/log"
 importar "std/ruta"
+importar "std/texto"
 
 # ─── Constantes HTTP ────────────────────────────────────────────────
 constante BUFFER_LECTURA = 8192
@@ -167,6 +168,27 @@ funcion _parsear_cookies(texto_cookie: Texto) {
     retornar cookies
 }
 
+# ─── Longitudes en bytes ────────────────────────────────────────────
+#
+# `longitud`, `subcadena` e `indice_de` cuentan CARACTERES; HTTP cuenta BYTES
+# (`Content-Length` los pide en bytes por RFC). Mezclarlos hace que un cuerpo
+# acentuado nunca llegue a completarse y el request quede esperando el timeout.
+
+# Bytes UTF-8 que ocupa un carácter y longitud en bytes: viven en `std/texto`
+# (`bytes_de_caracter`, `longitud_utf8`) para que HTTP y RESP usen lo mismo.
+
+# Índice de CARÁCTER del primero cuyo byte inicial está en `indice_bytes`.
+# Sirve para cortar un texto en un borde que venga expresado en bytes.
+funcion _indice_de_byte(texto: Texto, indice_bytes: Entero) -> Entero {
+    variable bytes = 0
+    variable i = 0
+    mientras (i < longitud(texto) && bytes < indice_bytes) {
+        bytes = bytes + bytes_de_caracter(a_codigo(texto[i]))
+        i = i + 1
+    }
+    retornar i
+}
+
 # ─── Lectura completa del request ───────────────────────────────────
 #
 # Antes se hacía una sola `_socket_recibir(8192)`: si el request llegaba
@@ -204,19 +226,25 @@ funcion _longitud_de_cuerpo(cabeceras_texto: Texto) -> Entero {
 # request ya estaba completo en `resto` y no hace falta tocar el socket.
 funcion _leer_solicitud(socket, max_cuerpo: Entero, resto: Texto) {
     variable datos = resto
+    # Contadores en BYTES, en paralelo a los índices en caracteres: el largo se
+    # acumula con cada trozo para no recorrer `datos` en cada vuelta.
+    variable bytes_datos = longitud_utf8(datos)
     variable fin_cabeceras = indice_de(datos, "\r\n\r\n")
+    variable bytes_cabeceras = -1
     variable cuerpo_esperado = 0
     variable iteraciones = 0
 
     si (fin_cabeceras >= 0) {
-        cuerpo_esperado = _longitud_de_cuerpo(subcadena(datos, 0, fin_cabeceras))
+        variable cabeceras_iniciales = subcadena(datos, 0, fin_cabeceras)
+        bytes_cabeceras = longitud_utf8(cabeceras_iniciales)
+        cuerpo_esperado = _longitud_de_cuerpo(cabeceras_iniciales)
         si (cuerpo_esperado > max_cuerpo) {
             retornar {"datos": "", "resto": "", "error": 413}
         }
     }
 
     mientras (verdadero) {
-        si (fin_cabeceras >= 0 && longitud(datos) - (fin_cabeceras + 4) >= cuerpo_esperado) {
+        si (fin_cabeceras >= 0 && bytes_datos - (bytes_cabeceras + 4) >= cuerpo_esperado) {
             romper
         }
 
@@ -225,8 +253,9 @@ funcion _leer_solicitud(socket, max_cuerpo: Entero, resto: Texto) {
             romper
         }
         datos = datos + trozo
+        bytes_datos = bytes_datos + longitud_utf8(trozo)
 
-        si (fin_cabeceras < 0 && longitud(datos) > MAX_CABECERAS) {
+        si (fin_cabeceras < 0 && bytes_datos > MAX_CABECERAS) {
             # Cabeceras gigantes sin terminar (slowloris).
             retornar {"datos": "", "resto": "", "error": 431}
         }
@@ -235,6 +264,7 @@ funcion _leer_solicitud(socket, max_cuerpo: Entero, resto: Texto) {
             fin_cabeceras = indice_de(datos, "\r\n\r\n")
             si (fin_cabeceras >= 0) {
                 variable cabeceras_texto = subcadena(datos, 0, fin_cabeceras)
+                bytes_cabeceras = longitud_utf8(cabeceras_texto)
                 cuerpo_esperado = _longitud_de_cuerpo(cabeceras_texto)
                 si (cuerpo_esperado > max_cuerpo) {
                     retornar {"datos": "", "resto": "", "error": 413}
@@ -256,15 +286,20 @@ funcion _leer_solicitud(socket, max_cuerpo: Entero, resto: Texto) {
         retornar {"datos": datos, "resto": "", "error": 0}
     }
 
-    variable consumido = fin_cabeceras + 4 + cuerpo_esperado
-    si (consumido > longitud(datos)) {
-        consumido = longitud(datos)
+    # `consumido` está en bytes; se traduce a índice de carácter para cortar.
+    variable consumido = bytes_cabeceras + 4 + cuerpo_esperado
+    si (consumido > bytes_datos) {
+        consumido = bytes_datos
     }
+    si (consumido < 0) {
+        consumido = 0
+    }
+    variable fin_datos = _indice_de_byte(datos, consumido)
     variable excedente = ""
-    si (longitud(datos) > consumido) {
-        excedente = subcadena(datos, consumido, longitud(datos) - consumido)
+    si (fin_datos < longitud(datos)) {
+        excedente = subcadena(datos, fin_datos, longitud(datos) - fin_datos)
     }
-    retornar {"datos": subcadena(datos, 0, consumido), "resto": excedente, "error": 0}
+    retornar {"datos": subcadena(datos, 0, fin_datos), "resto": excedente, "error": 0}
 }
 
 # ─── Keep-alive ─────────────────────────────────────────────────────
@@ -605,11 +640,11 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
 }
 
 # `HEAD` se responde como `GET` pero sin cuerpo, con el `Content-Length` real.
-# `longitud()` en Forja cuenta bytes, que es justo lo que pide la cabecera.
+# La cabecera cuenta bytes, no caracteres.
 funcion _aplicar_head(metodo: Texto, respuesta) {
     si (metodo == "HEAD") {
         si (respuesta.cabeceras["Content-Length"] == nulo) {
-            respuesta.cabeceras["Content-Length"] = a_texto(longitud(respuesta.cuerpo))
+            respuesta.cabeceras["Content-Length"] = a_texto(longitud_utf8(respuesta.cuerpo))
         }
         respuesta.cuerpo = ""
     }
@@ -792,6 +827,13 @@ funcion _metodos_que_manejan(servidor, ruta: Texto) {
 # Cierra el ciclo de una respuesta: `HEAD`, keep-alive, envío, métrica y log.
 # Todo camino que responda pasa por acá para que no se escape una métrica.
 funcion _responder(servidor, socket, respuesta, metodo: Texto, datos_raw: Texto, cabeceras, ruta: Texto, t0: Entero) -> Logico {
+    # Id corto del pedido: segundos Unix + contador del proceso. El contador se
+    # incrementa por pedido, no por conexión: dos pedidos keep-alive nunca
+    # comparten id. Viaja en la respuesta y en el log para poder correlacionarlos.
+    variable total = compartido.sumar(servidor._requests, 1)
+    variable id_pedido = a_texto(_sistema_tiempo_ms() / 1000) + "-" + a_texto(total)
+    respuesta.cabeceras["X-Request-Id"] = id_pedido
+
     si (servidor._seguridad) {
         _cabeceras_seguridad(respuesta, servidor._hsts)
     }
@@ -806,9 +848,8 @@ funcion _responder(servidor, socket, respuesta, metodo: Texto, datos_raw: Texto,
     }
     servidor._metricas[codigo] = previo + 1
 
-    variable total = compartido.sumar(servidor._requests, 1)
     variable ms = _sistema_tiempo_ms() - t0
-    log.informacion(metodo + " " + ruta + " -> " + codigo + " (" + a_texto(ms) + " ms, #" + a_texto(total) + ")")
+    log.informacion(metodo + " " + ruta + " -> " + codigo + " (" + a_texto(ms) + " ms, #" + a_texto(total) + ") id=" + id_pedido)
     retornar mantener
 }
 
@@ -977,7 +1018,8 @@ funcion _enviar_respuesta(socket, respuesta) {
 }
 
 # Respuesta mínima para requests que no se pueden ni parsear (413/431).
-# Siempre cierra la conexión: no hay request válido al que responder.
+# Siempre cierra la conexión: no hay request válido al que responder, así que
+# tampoco lleva id de pedido ni línea de log (no hay pedido que correlacionar).
 funcion _responder_error_de_entrada(socket, codigo: Entero, mensaje: Texto) {
     variable respuesta = nuevo RespuestaHTTP()
     respuesta.codigo = codigo

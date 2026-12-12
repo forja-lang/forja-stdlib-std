@@ -1,0 +1,46 @@
+# Tests de std/binario (se ejecutan con la VM).
+importar "std/binario"
+importar "std/tests/arnes"
+importar "std/resultado"
+
+# ── Enteros por offset ──────────────────────────────────────────────
+# Los datos binarios viajan como hex: 2 caracteres por byte.
+variable dos_le = ok(binario.escribir_entero(258, 2, falso))
+comprobar_igual("escribir_entero le: 2 bytes", binario.longitud_bytes(dos_le), 2)
+comprobar_igual("leer_entero le", ok(binario.leer_entero(dos_le, 0, 2, falso)), 258)
+
+variable dos_be = ok(binario.escribir_entero(258, 2, verdadero))
+comprobar_igual("big endian invierte los bytes", binario.a_hex(dos_be), "0102")
+comprobar_igual("little endian", binario.a_hex(dos_le), "0201")
+comprobar_igual("leer_entero be", ok(binario.leer_entero(dos_be, 0, 2, verdadero)), 258)
+
+variable cuatro = ok(binario.escribir_entero(16909060, 4, verdadero))
+comprobar_igual("escribir_entero de 4 bytes", binario.a_hex(cuatro), "01020304")
+comprobar_igual("leer_entero de 4 bytes", ok(binario.leer_entero(cuatro, 0, 4, verdadero)), 16909060)
+
+# Compuesto: dos enteros seguidos
+variable par = (ok(binario.escribir_entero(1, 2, verdadero))) + (ok(binario.escribir_entero(2, 2, verdadero)))
+comprobar_igual("primer entero del par", ok(binario.leer_entero(par, 0, 2, verdadero)), 1)
+comprobar_igual("segundo entero del par", ok(binario.leer_entero(par, 2, 2, verdadero)), 2)
+
+comprobar("leer_entero fuera de rango falla", es_error(binario.leer_entero(par, 3, 2, falso)))
+comprobar("tamano inválido falla", es_error(binario.escribir_entero(1, 3, falso)))
+
+# ── Bytes ───────────────────────────────────────────────────────────
+comprobar_igual("longitud_bytes", binario.longitud_bytes(par), 4)
+comprobar_igual("tomar_bytes (en bytes)", binario.a_hex(binario.tomar_bytes(par, 1, 2)), "0100")
+comprobar_texto("tomar_bytes de más recorta", binario.tomar_bytes(par, 2, 99), subcadena(par, 4, 4))
+comprobar_igual("tomar_bytes fuera de rango", binario.tomar_bytes(par, 9, 1), "")
+comprobar_igual("concatenar", binario.concatenar(["a", "b", "c"]), "abc")
+
+# ── Hex ─────────────────────────────────────────────────────────────
+comprobar_igual("a_hex", binario.a_hex(par), "00010002")
+comprobar_igual("desde_hex", ok(binario.desde_hex("00010002")), par)
+comprobar_igual("tamano del formato", binario.tamano("behleiq"), 1 + 2 + 4 + 8)
+
+# ── Empaquetado con formato ─────────────────────────────────────────
+variable tres = ok(binario.empaquetar("bhi", [1, 2, 3]))
+comprobar_igual("empaquetar bhi: largo", binario.longitud_bytes(tres), 7)
+comprobar_igual("desempaquetar bhi", ok(binario.desempaquetar("bhi", tres)), [1, 2, 3])
+
+resumen()

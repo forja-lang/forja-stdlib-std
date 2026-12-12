@@ -191,9 +191,13 @@ funcion dns_resolver_tipo(host: Texto, tipo: Texto) -> Resultado<Arreglo<Texto>,
 #   servidor_doh: URL del servidor DoH (ej: "https://cloudflare-dns.com/dns-query")
 #
 # Retorna: Ok(arreglo de IPs) o Error(mensaje)
+#
+# Sin implementar: el nativo `_net_doh_query` devuelve error a propósito (no hay
+# cliente DoH y resolver por el DNS del sistema rompería la privacidad que
+# promete el nombre). Se devuelve el Error acá en vez de dejar que el error del
+# nativo aborte el programa.
 funcion doh_resolver(host: Texto, servidor_doh: Texto) -> Resultado<Arreglo<Texto>, Texto> {
-    variable ips = _net_doh_query(servidor_doh, host, "A")
-    retornar Ok(ips)
+    retornar Error("DoH no implementado")
 }
 
 # ══════════════════════════════════════════════════════════════════════

@@ -22,3 +22,67 @@ funcion parsear(texto: Texto) -> Resultado<Mapa<Texto>, ErrorToml> {
 funcion generar(mapa: Mapa<Texto>) -> Resultado<Texto, ErrorToml> {
     retornar Ok(_toml_generar(mapa));
 }
+
+
+# ── Helpers sobre mapas ─────────────────────────────────────────────
+
+# Valor de la clave, o `por_defecto` si no está.
+funcion obtener_valor(mapa, clave: Texto, por_defecto) {
+    variable valor = mapa[clave]
+    si (valor == nulo) {
+        retornar por_defecto
+    }
+    retornar valor
+}
+
+funcion tiene(mapa, clave: Texto) -> Booleano {
+    retornar mapa[clave] != nulo
+}
+
+# Nuevo mapa con la clave fijada.
+funcion fijar(mapa, clave: Texto, valor) {
+    variable res = {}
+    variable i = 0
+    variable claves = _mapa_claves(mapa)
+    mientras (i < longitud(claves)) {
+        res[claves[i]] = mapa[claves[i]]
+        i = i + 1
+    }
+    res[clave] = valor
+    retornar res
+}
+
+# Nuevo mapa sin la clave.
+funcion quitar(mapa, clave: Texto) {
+    variable res = {}
+    variable i = 0
+    variable claves = _mapa_claves(mapa)
+    mientras (i < longitud(claves)) {
+        si (claves[i] != clave) {
+            res[claves[i]] = mapa[claves[i]]
+        }
+        i = i + 1
+    }
+    retornar res
+}
+
+# ── Archivos TOML ───────────────────────────────────────────────────
+
+funcion leer_toml(ruta: Texto) -> Resultado<Mapa<Texto>, ErrorToml> {
+    variable contenido = _archivo_leer(ruta)
+    si (contenido == "") {
+        retornar Error(nuevo ErrorToml("No se pudo leer el archivo: " + ruta, 1))
+    }
+    retornar Ok(_toml_parsear(contenido))
+}
+
+funcion escribir_toml(ruta: Texto, mapa) -> Resultado<(), ErrorToml> {
+    variable texto = _toml_generar(mapa)
+    si (tipo(texto) != "texto") {
+        retornar Error(nuevo ErrorToml("No se pudo generar el TOML", 3))
+    }
+    si (_archivo_escribir(ruta, texto) == -1) {
+        retornar Error(nuevo ErrorToml("No se pudo escribir el archivo: " + ruta, 2))
+    }
+    retornar Ok()
+}

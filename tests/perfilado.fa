@@ -1,0 +1,25 @@
+# Tests de std/perfilado (se ejecutan con la VM).
+importar "std/perfilado"
+importar "std/tests/arnes"
+importar "std/resultado"
+
+perfilado.iniciar("etapa")
+variable reporte = ok(perfilado.detener("etapa"))
+comprobar("detener devuelve Ok", reporte != nulo)
+comprobar_texto("detener: etiqueta", reporte.etiqueta, "etapa")
+comprobar("detener: iteraciones", reporte.iteraciones >= 1)
+comprobar("detener: tiempo no negativo", reporte.tiempo_total_ms >= 0)
+
+variable medido = ok(perfilado.medir("bloque", 4, func() { variable x = 1 }))
+comprobar("medir devuelve Ok", medido != nulo)
+comprobar_texto("medir: etiqueta", medido.etiqueta, "bloque")
+comprobar_igual("medir: iteraciones", medido.iteraciones, 4)
+comprobar("medir: tiempo no negativo", medido.tiempo_total_ms >= 0)
+
+variable malo = perfilado.medir("bloque", 0, func() { variable x = 1 })
+comprobar("medir con 0 iteraciones falla", es_error(malo))
+
+variable todos = perfilado.reportes()
+comprobar("reportes es un arreglo", tipo(todos) == "arreglo")
+
+resumen()

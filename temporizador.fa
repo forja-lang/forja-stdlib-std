@@ -5,7 +5,7 @@
 #
 # Proporciona:
 #   temporizador.nuevo(duracion_ms) -> Timer
-#   timer.esperar()
+#   timer.aguardar()
 #   timer.cancelar()
 #   timer.restante_ms() -> Entero
 #   temporizador.dormir(ms)
@@ -22,11 +22,31 @@ clase Timer {
     id: Entero
     duracion_ms: Entero
     activo: Booleano
+
+    funcion aguardar() {
+        si (este.activo) {
+            _temporizador_dormir(este.duracion_ms)
+            este.activo = falso
+        }
+    }
+    funcion cancelar() {
+        este.activo = falso
+    }
+    funcion restante_ms() -> Entero {
+        si (!este.activo) {
+            retornar 0
+        }
+        retornar este.duracion_ms
+    }
 }
 
 clase Medicion {
     inicio_ms: Entero
     fin_ms: Entero
+    constructor(inicio: Entero, fin: Entero) {
+        este.inicio_ms = inicio
+        este.fin_ms = fin
+    }
 
     funcion duracion() -> Entero { retornar este.fin_ms - este.inicio_ms }
 }
@@ -41,4 +61,30 @@ funcion dormir(ms: Entero) {
 
 funcion medir(inicio: Entero) -> Medicion {
     retornar nuevo Medicion(inicio, _sistema_tiempo_ms())
+}
+
+# Reloj monótono en milisegundos (época Unix).
+funcion ahora_ms() -> Entero {
+    retornar _sistema_tiempo_ms()
+}
+
+# Igual que `dormir`, con nombre de pausa.
+funcion pausar(ms: Entero) {
+    _temporizador_dormir(ms)
+}
+
+# Ejecuta el bloque y devuelve cuántos milisegundos tardó.
+funcion medir_bloque(bloque) {
+    variable inicio = _sistema_tiempo_ms()
+    bloque()
+    retornar _sistema_tiempo_ms() - inicio
+}
+
+# Ejecuta el bloque con timeout: verdadero si terminó a tiempo.
+# Nota: Forja no puede interrumpir una llamada en curso; el timeout se
+# comprueba al volver, así que sólo evita seguir si el bloque se colgó.
+funcion dentro_de(ms: Entero, bloque) -> Booleano {
+    variable inicio = _sistema_tiempo_ms()
+    bloque()
+    retornar (_sistema_tiempo_ms() - inicio) <= ms
 }

@@ -2,6 +2,7 @@
 importar "std/archivo"
 importar "std/ruta"
 importar "std/tests/arnes"
+importar "std/resultado"
 
 variable ruta_prueba = "forja_test_archivo.txt"
 
@@ -17,5 +18,33 @@ comprobar("eliminar copia", ok(archivo.eliminar_archivo("forja_test_copia.txt"))
 comprobar("la copia ya no existe", !ok(archivo.existe_archivo("forja_test_copia.txt")))
 comprobar("eliminar original", ok(archivo.eliminar_archivo(ruta_prueba)))
 comprobar("leer un archivo inexistente devuelve error", ok(archivo.leer_archivo("no_existe_esto.txt")) == nulo)
+
+# ── Líneas y agregado ───────────────────────────────────────────────
+variable ruta_lineas = "forja_test_lineas.txt"
+si (ok(archivo.existe_archivo(ruta_lineas))) {
+    archivo.eliminar_archivo(ruta_lineas)
+}
+comprobar("escribir_lineas", es_ok(archivo.escribir_lineas(ruta_lineas, ["uno", "dos"])))
+comprobar_igual("leer_lineas", ok(archivo.leer_lineas(ruta_lineas)), ["uno", "dos"])
+comprobar("agregar_linea", es_ok(archivo.agregar_linea(ruta_lineas, "tres")))
+comprobar_igual("leer_lineas tras agregar", ok(archivo.leer_lineas(ruta_lineas)), ["uno", "dos", "tres"])
+comprobar("agregar_texto sin salto", es_ok(archivo.agregar_texto(ruta_lineas, "cuatro")))
+comprobar_texto("agregar_texto pega al final", subcadena(ok(archivo.leer_archivo(ruta_lineas)), 13, 6), "cuatro")
+comprobar_igual("contar_lineas", archivo.contar_lineas(ruta_lineas), 4)
+comprobar("leer_lineas de un archivo inexistente falla", es_error(archivo.leer_lineas("no_existe_esto.txt")))
+archivo.eliminar_archivo(ruta_lineas)
+
+# ── Rutas y tamaños ─────────────────────────────────────────────────
+comprobar_texto("tamano_legible bytes", archivo.tamano_legible(512), "512 B")
+comprobar_texto("tamano_legible KB", archivo.tamano_legible(1536), "1.5 KB")
+comprobar_texto("tamano_legible MB", archivo.tamano_legible(3145728), "3 MB")
+variable temporal = archivo.ruta_temporal("forja_test_tmp.txt")
+comprobar("ruta_temporal arma una ruta", termina_con(temporal, "forja_test_tmp.txt"))
+comprobar("ruta_temporal es escribible", es_ok(archivo.escribir_archivo(temporal, "x")))
+archivo.eliminar_archivo(temporal)
+
+variable rutas = ok(archivo.listar_rutas("."))
+comprobar("listar_rutas devuelve arreglo", tipo(rutas) == "arreglo")
+comprobar("listar_rutas de un directorio inexistente falla", es_error(archivo.listar_rutas("no_existe_esto_dir")))
 
 resumen()

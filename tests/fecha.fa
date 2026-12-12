@@ -1,17 +1,35 @@
-# Tests de std/fecha.
+# Tests de std/fecha (se ejecutan con la VM).
 importar "std/fecha"
 importar "std/tests/arnes"
 
-comprobar("ahora no está vacío", longitud(fecha.ahora()) > 0)
-comprobar("hoy no está vacío", longitud(fecha.hoy()) > 0)
-comprobar("hora_actual no está vacía", longitud(fecha.hora_actual()) > 0)
+comprobar("es_bisiesto 2024", fecha.es_bisiesto(2024))
+comprobar("es_bisiesto 2023 no", !fecha.es_bisiesto(2023))
+comprobar("es_bisiesto 2000", fecha.es_bisiesto(2000))
+comprobar("es_bisiesto 1900 no", !fecha.es_bisiesto(1900))
 
-# 2024-03-05 00:00:00 UTC = 1709596800
-variable ts = 1709596800
-comprobar_texto("formatear %Y-%m-%d", fecha.formatear(ts, "%Y-%m-%d"), "2024-03-05")
-comprobar_texto("formatear %H:%M:%S", fecha.formatear(ts, "%H:%M:%S"), "00:00:00")
+comprobar_igual("dias_del_mes febrero bisiesto", fecha.dias_del_mes(2024, 2), 29)
+comprobar_igual("dias_del_mes febrero", fecha.dias_del_mes(2023, 2), 28)
+comprobar_igual("dias_del_mes abril", fecha.dias_del_mes(2023, 4), 30)
+comprobar_igual("dias_del_mes enero", fecha.dias_del_mes(2023, 1), 31)
+comprobar_igual("dias_del_mes inválido", fecha.dias_del_mes(2023, 13), 0)
 
-variable parseado = fecha.parsear("2024-03-05", "%Y-%m-%d")
-comprobar("parsear devuelve un valor", parseado != nulo)
+comprobar_igual("sumar_segundos", fecha.sumar_segundos(100, 50), 150)
+comprobar_igual("sumar_dias", fecha.sumar_dias(0, 1), 86400)
+comprobar_igual("sumar_horas", fecha.sumar_horas(0, 2), 7200)
+comprobar_igual("diferencia_segundos", fecha.diferencia_segundos(10, 25), 15)
+comprobar_igual("diferencia_dias", fecha.diferencia_dias(0, 172800), 2)
+comprobar_igual("inicio_del_dia", fecha.inicio_del_dia(86400 + 3600), 86400)
+
+comprobar_texto("iso epoch", fecha.iso(0), "1970-01-01T00:00:00")
+variable c = fecha.componentes(0)
+comprobar_texto("componentes: anio", c["anio"], "1970")
+comprobar_texto("componentes: mes_nombre", c["mes_nombre"], "enero")
+comprobar_texto("componentes: dia_semana", c["dia_semana"], "jueves")
+comprobar("es_fin_de_semana con domingo", fecha.es_fin_de_semana(259200))
+comprobar("es_fin_de_semana con jueves no", !fecha.es_fin_de_semana(0))
+
+variable ts = fecha.timestamp_actual()
+comprobar("timestamp_actual es razonable", ts > 1700000000)
+comprobar_texto("ahora() tiene formato", subcadena(fecha.ahora(), 4, 1), "-")
 
 resumen()

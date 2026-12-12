@@ -87,3 +87,97 @@ funcion escribir_json(ruta: Texto, valor) {
         }
     }
 }
+
+# ═════════════════════════════════════════════════════════════════════════
+# Validación, formato y acceso por ruta
+# ═════════════════════════════════════════════════════════════════════════
+
+# Verdadero si el texto es JSON bien formado.
+funcion validar(texto: Texto) -> Booleano {
+    retornar _json_validar(texto)
+}
+
+# Igual que `serializar`, pero con sangría de 2 espacios (legible).
+funcion bonito(valor) -> Resultado<Texto, ErrorJSON> {
+    variable res = _json_pretty(valor)
+    si (res[0] != 0) {
+        retornar Error(nuevo ErrorJSON(res[1], res[0]))
+    }
+    retornar Ok(res[1])
+}
+
+# Busca un valor anidado con una ruta de puntos: "usuario.direccion.ciudad".
+# Los tramos numéricos indexan arreglos ("items.0.id").
+# Retorna `por_defecto` si la ruta no existe.
+funcion obtener_ruta(valor, ruta: Texto, por_defecto) {
+    variable tramos = dividir(ruta, ".")
+    variable actual = valor
+    variable i = 0
+    mientras (i < longitud(tramos)) {
+        variable tramo = tramos[i]
+        variable es_indice = _es_indice_arreglo(tramo)
+        si (es_indice) {
+            si (tipo(actual) != "arreglo") {
+                retornar por_defecto
+            }
+            variable idx = a_entero(tramo)
+            si (idx < 0 || idx >= longitud(actual)) {
+                retornar por_defecto
+            }
+            actual = actual[idx]
+        } sino {
+            si (tipo(actual) != "mapa") {
+                retornar por_defecto
+            }
+            variable siguiente = actual[tramo]
+            si (siguiente == nulo) {
+                retornar por_defecto
+            }
+            actual = siguiente
+        }
+        i = i + 1
+    }
+    retornar actual
+}
+
+# Igual que `obtener`, pero falla si la ruta no existe.
+funcion requerir_ruta(valor, ruta: Texto) -> Resultado<Texto, ErrorJSON> {
+    variable ausente = "__ausente_json__"
+    variable res = obtener_ruta(valor, ruta, ausente)
+    si (res == ausente) {
+        retornar Error(nuevo ErrorJSON("No existe la ruta JSON: " + ruta, 2))
+    }
+    retornar Ok(res)
+}
+
+# Función interna: ¿el tramo es un índice de arreglo (sólo dígitos)?
+funcion _es_indice_arreglo(tramo: Texto) -> Booleano {
+    si (longitud(tramo) == 0) {
+        retornar falso
+    }
+    variable i = 0
+    mientras (i < longitud(tramo)) {
+        si (!contiene("0123456789", tramo[i]) || longitud(tramo[i]) != 1) {
+            retornar falso
+        }
+        i = i + 1
+    }
+    retornar verdadero
+}
+
+# Escribe JSON legible en un archivo.
+funcion escribir_json_bonito(ruta: Texto, valor) {
+    variable res_str = bonito(valor)
+    coincidir (res_str) {
+        caso Ok(texto_json) -> {
+            variable res_archivo = archivo.escribir_archivo(ruta, texto_json)
+            coincidir (res_archivo) {
+                caso Ok(_) -> { retornar Ok(nulo) }
+                caso Error(e) -> {
+                    retornar Error(nuevo ErrorJSON("Error al escribir archivo: " + e.mensaje, 1))
+                }
+            }
+        }
+        caso Error(e) -> { retornar Error(e) }
+    }
+}

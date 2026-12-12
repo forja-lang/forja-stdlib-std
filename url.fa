@@ -34,3 +34,151 @@ funcion decodificar(texto: Texto) -> Texto {
 funcion query_parsear(query: Texto) -> Resultado<Mapa<Texto, Texto>, ErrorUrl> {
     retornar Ok(_query_parsear(query));
 }
+
+# ═════════════════════════════════════════════════════════════════════════
+# Partes de una URL
+# ═════════════════════════════════════════════════════════════════════════
+
+# Función interna: una parte de la URL ya parseada, o `por_defecto`.
+funcion _parte(url: Texto, clave: Texto, por_defecto: Texto) -> Texto {
+    variable mapa = _url_parsear(url)
+    variable valor = mapa[clave]
+    si (valor == nulo) {
+        retornar por_defecto
+    }
+    retornar valor
+}
+
+funcion esquema_de(url: Texto) -> Texto {
+    retornar _parte(url, "esquema", "")
+}
+
+funcion host_de(url: Texto) -> Texto {
+    retornar _parte(url, "host", "")
+}
+
+# Puerto explícito de la URL (0 si no trae).
+funcion puerto_de(url: Texto) -> Entero {
+    variable puerto = _parte(url, "puerto", "")
+    si (puerto == "") {
+        retornar 0
+    }
+    retornar a_entero(puerto)
+}
+
+funcion ruta_de(url: Texto) -> Texto {
+    retornar _parte(url, "ruta", "/")
+}
+
+funcion query_de(url: Texto) -> Texto {
+    retornar _parte(url, "query", "")
+}
+
+# Verdadero si tiene esquema y host (`https://ejemplo.com`).
+funcion es_valida(url: Texto) -> Booleano {
+    si (longitud(_parte(url, "esquema", "")) == 0) {
+        retornar falso
+    }
+    retornar longitud(_parte(url, "host", "")) > 0
+}
+
+# ── Query ───────────────────────────────────────────────────────────
+
+# Valor de un parámetro de la query, o `por_defecto`.
+funcion obtener_parametro(url: Texto, clave: Texto, por_defecto: Texto) -> Texto {
+    variable parametros = _query_parsear(_parte(url, "query", ""))
+    variable valor = parametros[clave]
+    si (valor == nulo) {
+        retornar por_defecto
+    }
+    retornar valor
+}
+
+# Función interna: query armada desde un mapa, codificando clave y valor.
+funcion _query_desde_mapa(parametros) -> Texto {
+    variable claves = _mapa_claves(parametros)
+    variable partes = []
+    variable i = 0
+    mientras (i < longitud(claves)) {
+        variable clave = claves[i]
+        partes.empujar(_url_codificar(clave) + "=" + _url_codificar(parametros[clave]))
+        i = i + 1
+    }
+    retornar unir_elementos(partes, "&")
+}
+
+# URL con el parámetro fijado (lo reemplaza si ya estaba).
+funcion con_parametro(url: Texto, clave: Texto, valor: Texto) -> Texto {
+    variable parametros = _query_parsear(_parte(url, "query", ""))
+    parametros[clave] = valor
+    retornar _url_construir(
+        _parte(url, "esquema", "https"),
+        _parte(url, "host", ""),
+        puerto_de(url),
+        _parte(url, "ruta", "/"),
+        _query_desde_mapa(parametros),
+    )
+}
+
+# URL sin el parámetro indicado.
+funcion sin_parametro(url: Texto, clave: Texto) -> Texto {
+    variable parametros = _query_parsear(_parte(url, "query", ""))
+    variable limpio = {}
+    variable claves = _mapa_claves(parametros)
+    variable i = 0
+    mientras (i < longitud(claves)) {
+        si (claves[i] != clave) {
+            limpio[claves[i]] = parametros[claves[i]]
+        }
+        i = i + 1
+    }
+    retornar _url_construir(
+        _parte(url, "esquema", "https"),
+        _parte(url, "host", ""),
+        puerto_de(url),
+        _parte(url, "ruta", "/"),
+        _query_desde_mapa(limpio),
+    )
+}
+
+# URL sin query.
+funcion sin_query(url: Texto) -> Texto {
+    retornar _url_construir(
+        _parte(url, "esquema", "https"),
+        _parte(url, "host", ""),
+        puerto_de(url),
+        _parte(url, "ruta", "/"),
+        "",
+    )
+}
+
+# Resuelve `ruta` contra `base`. Si es absoluta o trae esquema, gana entera.
+funcion unir_ruta(base: Texto, ruta: Texto) -> Texto {
+    si (contiene(ruta, "://")) {
+        retornar ruta
+    }
+    variable esquema = _parte(base, "esquema", "https")
+    variable host = _parte(base, "host", "")
+    variable puerto = puerto_de(base)
+    variable prefijo = esquema + "://" + host
+    si (puerto != 0) {
+        prefijo = prefijo + ":" + a_texto(puerto)
+    }
+    variable ruta_base = _parte(base, "ruta", "/")
+    si (empieza_con(ruta, "/")) {
+        retornar prefijo + ruta
+    }
+    variable segmentos = dividir(ruta_base, "/")
+    variable carpeta = ""
+    si (longitud(segmentos) > 1) {
+        variable i = 0
+        mientras (i < longitud(segmentos) - 1) {
+            si (i > 0) {
+                carpeta = carpeta + "/"
+            }
+            carpeta = carpeta + segmentos[i]
+            i = i + 1
+        }
+    }
+    retornar prefijo + carpeta + "/" + ruta
+}

@@ -43,7 +43,12 @@ funcion elemento(arr) {
 # Retorna un arreglo mezclado aleatoriamente (algoritmo Fisher-Yates)
 # No modifica el arreglo original; retorna una copia mezclada
 funcion mezclar(arr) {
-    variable res = arr  # copia superficial
+    variable res = []
+    variable k = 0
+    mientras (k < longitud(arr)) {
+        res.empujar(arr[k])
+        k = k + 1
+    }
     variable i = longitud(res) - 1
     mientras (i > 0) {
         variable j = entero(i + 1)
@@ -53,4 +58,75 @@ funcion mezclar(arr) {
         i = i - 1
     }
     retornar res
+}
+
+# Retorna un entero aleatorio en [minimo, maximo] (ambos incluidos).
+funcion entero_entre(minimo: Entero, maximo: Entero) -> Entero {
+    si (maximo <= minimo) {
+        retornar minimo
+    }
+    retornar minimo + entero(maximo - minimo + 1)
+}
+
+# Retorna un decimal aleatorio en [minimo, maximo).
+funcion decimal_entre(minimo: Decimal, maximo: Decimal) -> Decimal {
+    retornar minimo + decimal() * (maximo - minimo)
+}
+
+# Verdadero o falso con la misma probabilidad.
+funcion booleano_aleatorio() -> Booleano {
+    retornar entero(2) == 0
+}
+
+# Elemento aleatorio (alias de `elemento`, pensado para leer mejor).
+funcion elegir(arr) {
+    retornar elemento(arr)
+}
+
+# Muestra de `cantidad` elementos sin repetir (orden aleatorio).
+# Si cantidad supera el largo, devuelve todos mezclados.
+funcion muestra(arr, cantidad: Entero) {
+    variable mezclado = mezclar(arr)
+    si (cantidad >= longitud(mezclado)) {
+        retornar mezclado
+    }
+    variable res = []
+    variable i = 0
+    mientras (i < cantidad) {
+        res.empujar(mezclado[i])
+        i = i + 1
+    }
+    retornar res
+}
+
+# Elige un elemento con probabilidad proporcional a su peso.
+# Ejemplo: ponderado(["a","b"], [3,1]) → "a" el 75% de las veces.
+funcion ponderado(opciones, pesos) {
+    si (longitud(opciones) == 0) {
+        retornar nulo
+    }
+    variable total = 0
+    variable i = 0
+    mientras (i < longitud(pesos) && i < longitud(opciones)) {
+        si (pesos[i] > 0) {
+            total = total + pesos[i]
+        }
+        i = i + 1
+    }
+    si (total <= 0) {
+        retornar opciones[0]
+    }
+    variable punto = entero(total)
+    variable acumulado = 0
+    i = 0
+    mientras (i < longitud(opciones) && i < longitud(pesos)) {
+        si (pesos[i] > 0) {
+            acumulado = acumulado + pesos[i]
+            si (punto < acumulado) {
+                retornar opciones[i]
+            }
+        }
+        i = i + 1
+    }
+    retornar opciones[longitud(opciones) - 1]
 }

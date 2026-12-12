@@ -1,0 +1,41 @@
+# Tests de std/aleatorio (se ejecutan con la VM).
+importar "std/aleatorio"
+importar "std/tests/arnes"
+
+aleatorio.semilla(1234)
+variable fuera = 0
+variable i = 0
+mientras (i < 50) {
+    variable v = aleatorio.entero_entre(5, 7)
+    si (v < 5 || v > 7) {
+        fuera = fuera + 1
+    }
+    i = i + 1
+}
+comprobar_igual("entero_entre respeta el rango", fuera, 0)
+variable iguales_rango = aleatorio.entero_entre(4, 4)
+comprobar_igual("entero_entre sin rango", iguales_rango, 4)
+
+variable d = aleatorio.decimal_entre(1.0, 2.0)
+comprobar("decimal_entre en rango", d >= 1.0 && d < 2.0)
+
+variable original = [1, 2, 3, 4]
+variable mezclado = aleatorio.mezclar(original)
+comprobar_igual("mezclar no muta el original", original, [1, 2, 3, 4])
+comprobar_igual("mezclar conserva los elementos", aleatorio.mezclar([3]), [3])
+comprobar_igual("mezclar largo", longitud(mezclado), 4)
+
+variable trozo = aleatorio.muestra([1, 2, 3, 4], 2)
+comprobar_igual("muestra tamaño", longitud(trozo), 2)
+variable muestra_larga = aleatorio.muestra([1, 2], 9)
+comprobar_igual("muestra pide de más", longitud(muestra_larga), 2)
+variable muestra_cero = aleatorio.muestra([1, 2], 0)
+comprobar_igual("muestra cero", longitud(muestra_cero), 0)
+
+comprobar_igual("ponderado con un solo peso", aleatorio.ponderado(["a", "b"], [1, 0]), "a")
+comprobar("ponderado sin opciones es nulo", aleatorio.ponderado([], []) == nulo)
+
+variable b = aleatorio.booleano_aleatorio()
+comprobar("booleano_aleatorio devuelve un booleano", tipo(b) == "booleano")
+
+resumen()

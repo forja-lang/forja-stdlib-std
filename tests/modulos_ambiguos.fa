@@ -1,0 +1,21 @@
+# Regresión: dos módulos pueden exportar el mismo nombre (`parsear`,
+# `generar`). La llamada calificada tiene que ejecutar la del módulo nombrado;
+# antes se reescribía a un nombre pelado y ganaba la última definición
+# inlineada (con json+toml, `toml.parsear` corría la de json).
+importar "std/json"
+importar "std/toml"
+importar "std/tests/arnes"
+
+variable mapa = ok(toml.parsear("nombre = \"forja\"\nversion = 3\n"))
+comprobar_texto("toml.parsear no cae en json", mapa["nombre"], "forja")
+comprobar_igual("toml.parsear: entero", mapa["version"], 3)
+
+variable doc = ok(json.parsear("{\"a\": 1}"))
+comprobar_igual("json.parsear no cae en toml", doc["a"], 1)
+
+variable tm = ok(toml.generar({"x": "1"}))
+comprobar("toml.generar devuelve TOML", contiene(tm, "x"))
+variable js = ok(json.serializar({"x": 1}))
+comprobar("json.serializar devuelve JSON", contiene(js, "\"x\""))
+
+resumen()
