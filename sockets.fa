@@ -80,6 +80,9 @@ funcion conectar(direccion: Texto, puerto: Entero) -> Resultado<Entero, ErrorCon
     }
 
     variable socket = _socket_tcp_conectar(direccion, puerto)
+    si (socket < 0) {
+        retornar Error(_error_conexion("conexion_rechazada: no se pudo conectar a " + direccion + ":" + puerto, -1))
+    }
     retornar Ok(socket)
 }
 
@@ -192,6 +195,9 @@ funcion escuchar(puerto: Entero) -> Resultado<Entero, ErrorConexion> {
     }
 
     variable servidor = _socket_tcp_escuchar(puerto, BACKLOG_DEFECTO)
+    si (servidor < 0) {
+        retornar Error(_error_conexion("no se pudo abrir el puerto " + puerto, -1))
+    }
     retornar Ok(servidor)
 }
 

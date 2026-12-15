@@ -96,7 +96,7 @@ clase ConexionWS {
     # ─── Handshake Cliente ────────────────────────────────────────────────
     funcion conectar(host: Texto, puerto: Entero, ruta: Texto) -> Booleano {
         variable socket = _socket_tcp_conectar(host, puerto)
-        si (socket == nulo) {
+        si (socket < 0) {
             retornar falso
         }
         _socket_fijar_timeout(socket, 5000)
@@ -104,7 +104,7 @@ clase ConexionWS {
         variable key_raw = ""
         variable i = 0
         mientras (i < 16) {
-            key_raw = key_raw + caracter(_aleatorio_entero(255))
+            key_raw = key_raw + a_caracter(_aleatorio_entero(255))
             i = i + 1
         }
         variable key = _base64_codificar(key_raw)
