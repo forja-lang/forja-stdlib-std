@@ -30,7 +30,9 @@ importar "std/archivo"
 
 # Parsea un texto JSON y retorna el valor Forja correspondiente.
 # El resultado puede ser un Arreglo, Mapa, Texto, Entero, Decimal, Booleano o Nulo.
-funcion parsear(texto: Texto) -> Resultado<Texto, ErrorJSON> {
+# El payload puede ser mapa, arreglo, número, texto, booleano o nulo: el tipo
+# es `auto` (antes decía `Resultado<Texto, …>`, que no lo es).
+funcion parsear(texto: Texto) -> Resultado<auto, ErrorJSON> {
     variable res = _json_parsear(texto)
     si (res[0] != 0) {
         retornar Error(nuevo ErrorJSON(res[1], res[0]))
