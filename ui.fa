@@ -26,6 +26,11 @@
 # 4 acento, 5 acento hover, 6 acento activo, 7 borde, 8 campo.
 # Ranuras de medida (`ui.medida`): 0 radio, 1 padding, 2 espacio, 3 tamaño de
 # texto.
+#
+# Layout: `limitar_ancho(px)` acota la columna, `centrar_columna(ancho)` la centra;
+# `fila()` es flujo natural con envoltura, `fila_celdas(n)` grilla de N
+# columnas y `fila_responsiva(min)` grilla que reacomoda las columnas según el
+# ancho disponible (siempre cerradas con `fin_fila()`).
 
 # Arranca la ventana (o el modo headless). Devuelve falso si no se pudo.
 funcion iniciar(titulo: Texto, ancho: Entero, alto: Entero) -> Booleano {
@@ -272,14 +277,14 @@ funcion desplegable_abierto() -> Booleano {
 # "oscuro" (por defecto), "claro", "violeta", "verde", "ambar".
 funcion tema(nombre: Texto) {
     si (nombre == "claro") {
-        color_estilo(0, 245, 246, 248)
+        color_estilo(0, 246, 247, 249)
         color_estilo(1, 255, 255, 255)
         color_estilo(2, 24, 26, 31)
         color_estilo(3, 100, 106, 116)
-        color_estilo(4, 37, 99, 235)
-        color_estilo(5, 59, 130, 246)
-        color_estilo(6, 29, 78, 216)
-        color_estilo(7, 200, 204, 212)
+        color_estilo(4, 79, 82, 200)
+        color_estilo(5, 99, 102, 241)
+        color_estilo(6, 67, 70, 170)
+        color_estilo(7, 205, 208, 216)
         color_estilo(8, 255, 255, 255)
         retornar
     }
@@ -301,19 +306,36 @@ funcion tema(nombre: Texto) {
         color_estilo(6, 140, 90, 10)
         retornar
     }
-    color_estilo(0, 18, 18, 22)
-    color_estilo(1, 30, 32, 38)
-    color_estilo(2, 236, 238, 242)
-    color_estilo(3, 150, 156, 168)
-    color_estilo(4, 86, 130, 240)
-    color_estilo(5, 110, 150, 250)
-    color_estilo(6, 60, 100, 210)
-    color_estilo(7, 58, 62, 72)
-    color_estilo(8, 24, 26, 31)
+    color_estilo(0, 14, 15, 19)
+    color_estilo(1, 23, 25, 31)
+    color_estilo(2, 236, 238, 243)
+    color_estilo(3, 148, 154, 168)
+    color_estilo(4, 99, 102, 241)
+    color_estilo(5, 129, 132, 250)
+    color_estilo(6, 79, 82, 200)
+    color_estilo(7, 48, 52, 62)
+    color_estilo(8, 17, 19, 24)
 }
 
 # Acota el ancho de los widgets de este cuadro (p. ej. un formulario de 560 px
 # dentro de una ventana más ancha). 0 = sin tope; se reinicia cada cuadro.
 funcion limitar_ancho(px: Decimal) {
     _ui_limitar_ancho(px)
+}
+
+# Centra una columna de `ancho` px en la ventana (se reinicia cada cuadro).
+# Se llama `centrar_columna` porque `std/texto` ya exporta `centrar`.
+funcion centrar_columna(ancho: Decimal) {
+    _ui_centrar(ancho)
+}
+
+# Fila de `n` celdas iguales (columnas de grilla).
+funcion fila_celdas(n: Entero) {
+    _ui_fila_celdas(n)
+}
+
+# Fila responsiva: las celdas miden al menos `minimo` px y la fila envuelve sola
+# (2, 3… columnas según el ancho de la ventana; 1 si no entran dos).
+funcion fila_responsiva(minimo: Decimal) {
+    _ui_fila_responsiva(minimo)
 }
