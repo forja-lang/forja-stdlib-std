@@ -18,9 +18,12 @@
 #   }
 #
 # Cada `cuadro()` describe los widgets en orden y el runtime los dibuja con el
-# estado del cuadro anterior (hover, foco, arrastre). Sin ventana se corre con
+# estado del cuadro anterior (hover, foco, arrastre). Sólo se repintan las
+# regiones que cambiaron respecto del cuadro anterior (lista diferencial); el
+# texto sale de un atlas de glifos alfa por fuente. Sin ventana se corre con
 # `FORJA_UI_HEADLESS=1` (y `FORJA_UI_FRAMES=N` para cortar solo): sirve para
-# tests y para medir latencia en CI.
+# tests y para medir latencia en CI. `FORJA_UI_SIN_CACHE=1` repinta todo
+# (referencia de peor caso).
 #
 # Ranuras de color (`ui.color`): 0 fondo, 1 panel, 2 texto, 3 texto suave,
 # 4 acento, 5 acento hover, 6 acento activo, 7 borde, 8 campo.
