@@ -311,3 +311,9 @@ funcion tema(nombre: Texto) {
     color_estilo(7, 58, 62, 72)
     color_estilo(8, 24, 26, 31)
 }
+
+# Acota el ancho de los widgets de este cuadro (p. ej. un formulario de 560 px
+# dentro de una ventana más ancha). 0 = sin tope; se reinicia cada cuadro.
+funcion limitar_ancho(px: Decimal) {
+    _ui_limitar_ancho(px)
+}
