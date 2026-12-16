@@ -342,3 +342,10 @@ funcion fila_celdas(n: Entero) {
 funcion fila_responsiva(minimo: Decimal) {
     _ui_fila_responsiva(minimo)
 }
+
+# Dibuja una imagen (jpg/png/bmp) escalada al rect del widget. `ancho` 0 usa el
+# ancho de la celda (dentro de una fila) o de la columna; `alto` 0 conserva la
+# proporcion original. Devuelve falso (sin ocupar espacio) si no se pudo leer.
+funcion imagen(ruta: Texto, ancho: Decimal, alto: Decimal) -> Booleano {
+    retornar _ui_imagen(ruta, ancho, alto)
+}
