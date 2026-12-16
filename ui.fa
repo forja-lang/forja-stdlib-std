@@ -1,0 +1,174 @@
+# módulo: ui
+# Descripción: UI inmediata nativa (AOT) estilo egui — widgets sin árbol
+# retenido, estilo apilable y latencia medida en ms.
+#
+# Uso:
+#   importar "std/ui"
+#
+#   variable contador = 0
+#   si (ui.iniciar("Demo", 900, 600)) {
+#       mientras (ui.abierta()) {
+#           ui.cuadro()
+#           ui.titulo_ventana("Contador: " + a_texto(contador))
+#           si (ui.boton_clic("+1")) { contador = contador + 1 }
+#           ui.progreso(contador / 10.0)
+#           ui.fin_cuadro()
+#       }
+#       ui.cerrar()
+#   }
+#
+# Cada `cuadro()` describe los widgets en orden y el runtime los dibuja con el
+# estado del cuadro anterior (hover, foco, arrastre). Sin ventana se corre con
+# `FORJA_UI_HEADLESS=1` (y `FORJA_UI_FRAMES=N` para cortar solo): sirve para
+# tests y para medir latencia en CI.
+#
+# Ranuras de color (`ui.color`): 0 fondo, 1 panel, 2 texto, 3 texto suave,
+# 4 acento, 5 acento hover, 6 acento activo, 7 borde, 8 campo.
+# Ranuras de medida (`ui.medida`): 0 radio, 1 padding, 2 espacio, 3 tamaño de
+# texto.
+
+# Arranca la ventana (o el modo headless). Devuelve falso si no se pudo.
+funcion iniciar(titulo: Texto, ancho: Entero, alto: Entero) -> Booleano {
+    retornar _ui_iniciar(titulo, ancho, alto)
+}
+
+# Verdadero mientras la ventana siga abierta (o no se llegue a FORJA_UI_FRAMES).
+funcion abierta() -> Booleano {
+    retornar _ui_abierta()
+}
+
+funcion cerrar() {
+    _ui_cerrar()
+}
+
+# Empieza un cuadro: limpia el cursor de layout y bombea eventos.
+funcion cuadro() {
+    _ui_cuadro()
+}
+
+# Termina el cuadro: presenta y mide la latencia en ms.
+funcion fin_cuadro() {
+    _ui_fin_cuadro()
+}
+
+# ── widgets ──────────────────────────────────────────────────────────────
+
+funcion titulo_ventana(texto: Texto) {
+    _ui_titulo(texto)
+}
+
+funcion etiqueta(texto: Texto) {
+    _ui_etiqueta(texto)
+}
+
+# Verdadero el cuadro en que se suelta el clic adentro del botón.
+funcion boton_clic(texto: Texto) -> Booleano {
+    retornar _ui_boton(texto)
+}
+
+funcion casilla(texto: Texto, valor: Booleano) -> Booleano {
+    retornar _ui_casilla(texto, valor)
+}
+
+funcion deslizador(etiqueta: Texto, valor: Decimal, minimo: Decimal, maximo: Decimal) -> Decimal {
+    retornar _ui_deslizador(etiqueta, valor, minimo, maximo)
+}
+
+funcion campo_texto(etiqueta: Texto, valor: Texto) -> Texto {
+    retornar _ui_campo(etiqueta, valor)
+}
+
+funcion progreso(valor: Decimal) {
+    _ui_progreso(valor)
+}
+
+funcion separador() {
+    _ui_separador()
+}
+
+funcion panel() {
+    _ui_panel()
+}
+
+funcion fin_panel() {
+    _ui_fin_panel()
+}
+
+funcion fila() {
+    _ui_fila()
+}
+
+funcion fin_fila() {
+    _ui_fin_fila()
+}
+
+# ── estilo (apilable por región) ─────────────────────────────────────────
+
+funcion color_estilo(ranura: Entero, r: Entero, g: Entero, b: Entero) {
+    _ui_color(ranura, r, g, b)
+}
+
+funcion medida(ranura: Entero, valor: Entero) {
+    _ui_medida(ranura, valor)
+}
+
+funcion empujar_estilo() {
+    _ui_empujar_estilo()
+}
+
+funcion quitar_estilo() {
+    _ui_quitar_estilo()
+}
+
+# ── métricas ─────────────────────────────────────────────────────────────
+
+# Latencia del último cuadro, en milisegundos.
+funcion latencia_ms() -> Decimal {
+    retornar _ui_latencia_ms()
+}
+
+funcion latencia_promedio_ms() -> Decimal {
+    retornar _ui_latencia_promedio_ms()
+}
+
+funcion frames() -> Entero {
+    retornar _ui_frames()
+}
+
+funcion ancho() -> Entero {
+    retornar _ui_ancho()
+}
+
+funcion alto() -> Entero {
+    retornar _ui_alto()
+}
+
+funcion raton_x() -> Decimal {
+    retornar _ui_raton_x()
+}
+
+funcion raton_y() -> Decimal {
+    retornar _ui_raton_y()
+}
+
+funcion pulsado() -> Booleano {
+    retornar _ui_pulsado()
+}
+
+# ── entrada guionada (headless y tests) ──────────────────────────────────
+
+funcion mover(x: Decimal, y: Decimal) {
+    _ui_mover(x, y)
+}
+
+funcion pulsar() {
+    _ui_pulsar()
+}
+
+funcion soltar() {
+    _ui_soltar()
+}
+
+funcion tecla(codigo: Entero) {
+    _ui_tecla(codigo)
+}
