@@ -172,3 +172,142 @@ funcion soltar() {
 funcion tecla(codigo: Entero) {
     _ui_tecla(codigo)
 }
+
+# ── más widgets ──────────────────────────────────────────────────────────
+
+# Subtítulo (texto suave, mismo tamaño).
+funcion sub_titulo(texto: Texto) {
+    _ui_subtitulo(texto)
+}
+
+# Espacio en blanco: vertical en columna, horizontal dentro de una fila.
+funcion espacio(px: Decimal) {
+    _ui_espacio(px)
+}
+
+funcion interruptor(texto: Texto, valor: Booleano) -> Booleano {
+    retornar _ui_interruptor(texto, valor)
+}
+
+funcion radio(texto: Texto, seleccionado: Booleano) -> Booleano {
+    retornar _ui_radio(texto, seleccionado)
+}
+
+# Grupo de opciones (radio): dibuja una por elemento y devuelve el índice
+# elegido. `seleccionada` es el índice actual.
+funcion grupo_radio(opciones, seleccionada: Entero) -> Entero {
+    variable elegida = seleccionada
+    variable i = 0
+    variable n = longitud(opciones)
+    mientras (i < n) {
+        si (_ui_radio(a_texto(opciones[i]), i == seleccionada)) {
+            elegida = i
+        }
+        i = i + 1
+    }
+    retornar elegida
+}
+
+# Desplegable: `opciones` es un arreglo de textos; devuelve el índice elegido.
+funcion selector(etiqueta: Texto, opciones, indice: Entero) -> Entero {
+    retornar _ui_selector(etiqueta, opciones, indice)
+}
+
+# Entrada numérica con botones - y +.
+funcion numero(etiqueta: Texto, valor: Decimal, paso: Decimal, minimo: Decimal, maximo: Decimal) -> Decimal {
+    retornar _ui_entrada_numero(etiqueta, valor, paso, minimo, maximo)
+}
+
+# Campo de contraseña (se ve como `****`).
+funcion contrasena(etiqueta: Texto, valor: Texto) -> Texto {
+    retornar _ui_password(etiqueta, valor)
+}
+
+# Área de texto de varias líneas (Enter agrega un salto).
+funcion texto_largo(etiqueta: Texto, valor: Texto) -> Texto {
+    retornar _ui_area_texto(etiqueta, valor)
+}
+
+# Insignia (píldora): tipo 0 acento, 1 éxito, 2 aviso, 3 error, 4 neutro.
+funcion insignia(texto: Texto, tipo: Entero) {
+    _ui_insignia(texto, tipo)
+}
+
+# Alerta (banner): mismos tipos que la insignia.
+funcion alerta(texto: Texto, tipo: Entero) {
+    _ui_alerta(texto, tipo)
+}
+
+# Tarjeta: contenedor con título y borde. `alto` 0 = 200 px.
+funcion tarjeta(titulo: Texto, alto: Entero) {
+    _ui_tarjeta(titulo, alto)
+}
+
+funcion fin_tarjeta() {
+    _ui_fin_tarjeta()
+}
+
+# Progreso circular (anillo) con el porcentaje adentro.
+funcion progreso_circular(valor: Decimal, tam: Entero) {
+    _ui_progreso_circular(valor, tam)
+}
+
+# Gráfico de barras: `valores` es un arreglo de números (maximo 0 = el mayor).
+funcion grafico_barras(valores, maximo: Decimal) {
+    _ui_grafico_barras(valores, maximo)
+}
+
+# Pestañas: `etiquetas` es un arreglo de textos; devuelve el índice elegido.
+funcion pestanas(etiquetas, seleccionada: Entero) -> Entero {
+    retornar _ui_pestanas(etiquetas, seleccionada)
+}
+
+# Verdadero si hay un desplegable abierto (útil en tests headless).
+funcion desplegable_abierto() -> Booleano {
+    retornar _ui_desplegable_abierto()
+}
+
+# ── temas (colores + medidas del estilo actual) ──────────────────────────
+
+# "oscuro" (por defecto), "claro", "violeta", "verde", "ambar".
+funcion tema(nombre: Texto) {
+    si (nombre == "claro") {
+        color_estilo(0, 245, 246, 248)
+        color_estilo(1, 255, 255, 255)
+        color_estilo(2, 24, 26, 31)
+        color_estilo(3, 100, 106, 116)
+        color_estilo(4, 37, 99, 235)
+        color_estilo(5, 59, 130, 246)
+        color_estilo(6, 29, 78, 216)
+        color_estilo(7, 200, 204, 212)
+        color_estilo(8, 255, 255, 255)
+        retornar
+    }
+    si (nombre == "violeta") {
+        color_estilo(4, 124, 58, 237)
+        color_estilo(5, 139, 92, 246)
+        color_estilo(6, 91, 33, 182)
+        retornar
+    }
+    si (nombre == "verde") {
+        color_estilo(4, 46, 125, 50)
+        color_estilo(5, 76, 175, 80)
+        color_estilo(6, 27, 94, 32)
+        retornar
+    }
+    si (nombre == "ambar") {
+        color_estilo(4, 180, 120, 20)
+        color_estilo(5, 217, 150, 40)
+        color_estilo(6, 140, 90, 10)
+        retornar
+    }
+    color_estilo(0, 18, 18, 22)
+    color_estilo(1, 30, 32, 38)
+    color_estilo(2, 236, 238, 242)
+    color_estilo(3, 150, 156, 168)
+    color_estilo(4, 86, 130, 240)
+    color_estilo(5, 110, 150, 250)
+    color_estilo(6, 60, 100, 210)
+    color_estilo(7, 58, 62, 72)
+    color_estilo(8, 24, 26, 31)
+}
