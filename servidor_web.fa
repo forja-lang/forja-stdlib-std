@@ -9,6 +9,7 @@
 importar "std/colecciones"
 importar "std/compartido"
 importar "std/log"
+importar "std/gzip"
 importar "std/ruta"
 importar "std/texto"
 
@@ -62,12 +63,14 @@ clase RespuestaHTTP {
     codigo
     cabeceras
     cuerpo
+    cuerpo_b64
     tipo_contenido
 
     constructor() {
         este.codigo = 200
         este.cabeceras = {}
         este.cuerpo = ""
+        este.cuerpo_b64 = ""
         este.tipo_contenido = "text/plain"
     }
 }
@@ -701,6 +704,16 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
             respuesta.cuerpo = subcadena(contenido, c0, c1 - c0)
         }
     }
+    # gzip para estáticos completos (no para rangos 206/416).
+    variable acepta = cabeceras["accept-encoding"]
+    si (respuesta.codigo == 200 && acepta != nulo && contiene(a_minusculas(acepta), "gzip")) {
+        variable comprimido = gzip.comprimir_b64(contenido)
+        respuesta.cabeceras["Content-Encoding"] = "gzip"
+        respuesta.cabeceras["Vary"] = "Accept-Encoding"
+        respuesta.cabeceras["Content-Length"] = a_texto(gzip.tamano_b64(comprimido))
+        respuesta.cuerpo = ""
+        respuesta.cuerpo_b64 = comprimido
+    }
     si (metodo == "HEAD") {
         si (respuesta.cabeceras["Content-Length"] == nulo) {
             respuesta.cabeceras["Content-Length"] = info["tamano"]
@@ -718,6 +731,7 @@ funcion _aplicar_head(metodo: Texto, respuesta) {
             respuesta.cabeceras["Content-Length"] = a_texto(longitud_utf8(respuesta.cuerpo))
         }
         respuesta.cuerpo = ""
+        respuesta.cuerpo_b64 = ""
     }
 }
 
@@ -1188,10 +1202,17 @@ funcion _enviar_respuesta(socket, respuesta) {
     }
 
     variable cabeceras_texto = _cabeceras_a_texto(cabeceras_mapa)
-    variable respuesta_raw = _http_crear_respuesta_raw(respuesta.codigo, cabeceras_texto, respuesta.cuerpo)
-
-    si (respuesta_raw != -1) {
-        _socket_enviar(socket, respuesta_raw)
+    si (respuesta.cuerpo_b64 != "") {
+        variable solo_cabeceras = _http_crear_respuesta_raw(respuesta.codigo, cabeceras_texto, "")
+        si (solo_cabeceras != -1) {
+            _socket_enviar(socket, solo_cabeceras)
+            _socket_enviar_b64(socket, respuesta.cuerpo_b64)
+        }
+    } sino {
+        variable respuesta_raw = _http_crear_respuesta_raw(respuesta.codigo, cabeceras_texto, respuesta.cuerpo)
+        si (respuesta_raw != -1) {
+            _socket_enviar(socket, respuesta_raw)
+        }
     }
 }
 

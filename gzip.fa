@@ -1,0 +1,172 @@
+# módulo: gzip
+# Descripción: compresión gzip (deflate almacenado, sin dependencias) a Base64.
+#
+# `comprimir_b64(texto)` devuelve un gzip válido (cabecera gzip + bloques
+# deflate almacenados + CRC32 + ISIZE) codificado en Base64, listo para
+# `_socket_enviar_b64` o para guardar en un archivo. Es un compresor sin
+# pérdida pero sin compresión real (deflate stored): sirve para negociar
+# `Content-Encoding: gzip` y validar el transporte binario.
+
+constante _GZ_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+variable _gz_tabla_crc = []
+
+funcion _gz_xor(a: Entero, b: Entero) -> Entero {
+    variable r = 0
+    variable bit = 1
+    mientras (a >= bit || b >= bit) {
+        variable ba = (a / bit) % 2
+        variable bb = (b / bit) % 2
+        si (ba != bb) {
+            r = r + bit
+        }
+        bit = bit * 2
+    }
+    retornar r
+}
+
+funcion _gz_crc_init() {
+    si (longitud(_gz_tabla_crc) == 0) {
+        variable i = 0
+        mientras (i < 256) {
+            variable c = i
+            variable k = 0
+            mientras (k < 8) {
+                si (c % 2 == 1) {
+                    c = _gz_xor(c / 2, 3988292384)
+                } sino {
+                    c = c / 2
+                }
+                k = k + 1
+            }
+            _gz_tabla_crc.empujar(c)
+            i = i + 1
+        }
+    }
+}
+
+funcion _gz_crc32(bytes) -> Entero {
+    _gz_crc_init()
+    variable crc = 4294967295
+    variable i = 0
+    mientras (i < longitud(bytes)) {
+        variable idx = _gz_xor(crc % 256, bytes[i]) % 256
+        crc = _gz_xor(crc / 256, _gz_tabla_crc[idx])
+        i = i + 1
+    }
+    retornar _gz_xor(crc, 4294967295)
+}
+
+funcion _gz_utf8(texto: Texto) {
+    variable out = []
+    variable i = 0
+    mientras (i < longitud(texto)) {
+        variable cp = a_codigo(texto[i])
+        si (cp < 128) {
+            out.empujar(cp)
+        } sino {
+            si (cp < 2048) {
+                out.empujar(192 + cp / 64)
+                out.empujar(128 + cp % 64)
+            } sino {
+                si (cp < 65536) {
+                    out.empujar(224 + cp / 4096)
+                    out.empujar(128 + (cp / 64) % 64)
+                    out.empujar(128 + cp % 64)
+                } sino {
+                    out.empujar(240 + cp / 262144)
+                    out.empujar(128 + (cp / 4096) % 64)
+                    out.empujar(128 + (cp / 64) % 64)
+                    out.empujar(128 + cp % 64)
+                }
+            }
+        }
+        i = i + 1
+    }
+    retornar out
+}
+
+funcion _gz_b64(bytes) -> Texto {
+    variable out = ""
+    variable i = 0
+    variable n = longitud(bytes)
+    mientras (i + 3 <= n) {
+        variable v = bytes[i] * 65536 + bytes[i + 1] * 256 + bytes[i + 2]
+        out = out + subcadena(_GZ_B64, v / 262144, 1)
+        out = out + subcadena(_GZ_B64, (v / 4096) % 64, 1)
+        out = out + subcadena(_GZ_B64, (v / 64) % 64, 1)
+        out = out + subcadena(_GZ_B64, v % 64, 1)
+        i = i + 3
+    }
+    si (i < n) {
+        variable v = bytes[i] * 65536
+        si (i + 1 < n) {
+            v = v + bytes[i + 1] * 256
+        }
+        out = out + subcadena(_GZ_B64, v / 262144, 1)
+        out = out + subcadena(_GZ_B64, (v / 4096) % 64, 1)
+        si (i + 1 < n) {
+            out = out + subcadena(_GZ_B64, (v / 64) % 64, 1)
+        } sino {
+            out = out + "="
+        }
+        out = out + "="
+    }
+    retornar out
+}
+
+# Longitud en bytes del contenido decodificado de un Base64.
+funcion tamano_b64(b64: Texto) -> Entero {
+    variable n = longitud(b64)
+    si (n == 0) { retornar 0 }
+    variable bytes = (n / 4) * 3
+    si (termina_con(b64, "==")) { bytes = bytes - 2 }
+    sino si (termina_con(b64, "=")) { bytes = bytes - 1 }
+    retornar bytes
+}
+
+# Devuelve un gzip válido del texto (UTF-8) codificado en Base64.
+funcion comprimir_b64(texto: Texto) -> Texto {
+    variable datos = _gz_utf8(texto)
+    variable n = longitud(datos)
+    variable out = [31, 139, 8, 0, 0, 0, 0, 0, 0, 255]
+    variable pos = 0
+    mientras (pos < n) {
+        variable resto = n - pos
+        variable largo = resto
+        variable final = 1
+        si (largo > 65535) {
+            largo = 65535
+            final = 0
+        }
+        out.empujar(final)
+        out.empujar(largo % 256)
+        out.empujar((largo / 256) % 256)
+        variable nlen = _gz_xor(largo, 65535)
+        out.empujar(nlen % 256)
+        out.empujar((nlen / 256) % 256)
+        variable j = 0
+        mientras (j < largo) {
+            out.empujar(datos[pos + j])
+            j = j + 1
+        }
+        pos = pos + largo
+    }
+    si (n == 0) {
+        out.empujar(1)
+        out.empujar(0)
+        out.empujar(0)
+        out.empujar(255)
+        out.empujar(255)
+    }
+    variable crc = _gz_crc32(datos)
+    out.empujar(crc % 256)
+    out.empujar((crc / 256) % 256)
+    out.empujar((crc / 65536) % 256)
+    out.empujar((crc / 16777216) % 256)
+    variable isize = n
+    out.empujar(isize % 256)
+    out.empujar((isize / 256) % 256)
+    out.empujar((isize / 65536) % 256)
+    out.empujar((isize / 16777216) % 256)
+    retornar _gz_b64(out)
+}
