@@ -568,6 +568,53 @@ funcion _relativa_segura(ruta_pedida: Texto, prefijo: Texto) {
     retornar rel
 }
 
+# Rango HTTP/1.1 de un solo tramo: `Range: bytes=ini-fin`, `bytes=ini-` o
+# `bytes=-sufijo`. Devuelve [ini, fin] inclusivos, [-1, -1] si es inválido, o
+# nulo si no es un rango simple (se sirve el archivo completo).
+funcion _parsear_rango(valor: Texto, total: Entero) {
+    variable v = a_minusculas(valor)
+    si (!empieza_con(v, "bytes=")) {
+        retornar nulo
+    }
+    variable cuerpo = subcadena(v, 6, longitud(v) - 6)
+    si (contiene(cuerpo, ",")) {
+        retornar nulo
+    }
+    variable guion = indice_de(cuerpo, "-")
+    si (guion < 0) {
+        retornar [-1, -1]
+    }
+    variable ini_txt = subcadena(cuerpo, 0, guion)
+    variable fin_txt = subcadena(cuerpo, guion + 1, longitud(cuerpo) - guion - 1)
+    variable ini = 0
+    variable fin = 0
+    si (ini_txt == "") {
+        variable sufijo = a_entero(fin_txt)
+        si (sufijo <= 0 || total <= 0) {
+            retornar [-1, -1]
+        }
+        ini = total - sufijo
+        si (ini < 0) {
+            ini = 0
+        }
+        fin = total - 1
+    } sino {
+        ini = a_entero(ini_txt)
+        si (fin_txt == "") {
+            fin = total - 1
+        } sino {
+            fin = a_entero(fin_txt)
+        }
+    }
+    si (total <= 0 || ini < 0 || fin < ini || ini >= total) {
+        retornar [-1, -1]
+    }
+    si (fin >= total) {
+        fin = total - 1
+    }
+    retornar [ini, fin]
+}
+
 funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Texto) {
     variable respuesta = nuevo RespuestaHTTP()
     si (metodo != "GET" && metodo != "HEAD") {
@@ -631,9 +678,33 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
     variable tipo = _tipo_mime(archivo)
     respuesta.tipo_contenido = tipo
     respuesta.cabeceras["Content-Type"] = tipo
+    respuesta.cabeceras["Accept-Ranges"] = "bytes"
     respuesta.cuerpo = contenido
+
+    variable rango_hdr = cabeceras["range"]
+    variable total = longitud_utf8(contenido)
+    si (rango_hdr != nulo) {
+        variable rango = _parsear_rango(rango_hdr, total)
+        si (rango != nulo) {
+            variable ini = rango[0]
+            variable fin = rango[1]
+            si (ini < 0) {
+                respuesta = error_respuesta(respuesta, 416)
+                respuesta.cabeceras["Content-Range"] = "bytes */" + a_texto(total)
+                retornar respuesta
+            }
+            variable c0 = _indice_de_byte(contenido, ini)
+            variable c1 = _indice_de_byte(contenido, fin + 1)
+            respuesta.codigo = 206
+            respuesta.cabeceras["Content-Range"] = "bytes " + a_texto(ini) + "-" + a_texto(fin) + "/" + a_texto(total)
+            respuesta.cabeceras["Content-Length"] = a_texto(fin - ini + 1)
+            respuesta.cuerpo = subcadena(contenido, c0, c1 - c0)
+        }
+    }
     si (metodo == "HEAD") {
-        respuesta.cabeceras["Content-Length"] = info["tamano"]
+        si (respuesta.cabeceras["Content-Length"] == nulo) {
+            respuesta.cabeceras["Content-Length"] = info["tamano"]
+        }
         respuesta.cuerpo = ""
     }
     retornar respuesta
