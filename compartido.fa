@@ -80,3 +80,7 @@ funcion mapa_eliminar(mapa, clave: Texto) -> Entero {
 funcion mapa_largo(mapa) -> Entero {
     retornar _compartido_mapa_largo(mapa)
 }
+
+funcion mapa_claves(mapa) -> Arreglo<Texto> {
+    retornar _compartido_mapa_claves(mapa)
+}

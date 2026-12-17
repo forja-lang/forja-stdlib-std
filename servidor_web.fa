@@ -112,9 +112,8 @@ clase ServidorWeb {
         este._prefijo = ""
         # Contador de requests en una celda compartida: sobrevive a los hilos.
         este._requests = compartido.nueva(0)
-        # Contadores por código de estado. `shortcut: es un mapa del proceso, no
-        # compartido entre hilos; cuando haya pool de hilos pasa a `compartido`.
-        este._metricas = {}
+        # Contadores por código de estado en un mapa compartido (sirve con hilos).
+        este._metricas = compartido.mapa_nuevo()
         este._inicio_ms = 0
         este._seguridad = falso
         este._hsts = falso
@@ -753,10 +752,10 @@ funcion habilitar_salud(servidor) {
 
     registrar_obtener(servidor, "/metricas", func(peticion, respuesta) {
         variable partes = []
-        variable lista = claves(servidor._metricas)
+        variable lista = compartido.mapa_claves(servidor._metricas)
         variable i = 0
         mientras (i < longitud(lista)) {
-            partes = partes + ["\"" + lista[i] + "\":" + a_texto(servidor._metricas[lista[i]])]
+            partes = partes + ["\"" + lista[i] + "\":" + compartido.mapa_obtener(servidor._metricas, lista[i])]
             i = i + 1
         }
         variable r = texto_plano(respuesta, "{" + unir_elementos(partes, ",") + "}")
@@ -927,11 +926,12 @@ funcion _responder(servidor, socket, respuesta, metodo: Texto, datos_raw: Texto,
     _enviar_respuesta(socket, respuesta)
 
     variable codigo = a_texto(respuesta.codigo)
-    variable previo = servidor._metricas[codigo]
-    si (previo == nulo) {
-        previo = 0
+    variable previo_txt = compartido.mapa_obtener(servidor._metricas, codigo)
+    variable previo = 0
+    si (previo_txt != "") {
+        previo = a_entero(previo_txt)
     }
-    servidor._metricas[codigo] = previo + 1
+    compartido.mapa_fijar(servidor._metricas, codigo, a_texto(previo + 1))
 
     variable ms = _sistema_tiempo_ms() - t0
     log.informacion(metodo + " " + ruta + " -> " + codigo + " (" + a_texto(ms) + " ms, #" + a_texto(total) + ") id=" + id_pedido)
