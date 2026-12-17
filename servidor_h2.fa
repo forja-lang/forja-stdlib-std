@@ -477,6 +477,22 @@ funcion _registrar_ruta_h2(servidor, metodo: Texto, ruta: Texto, manejador) {
     }
 }
 
+# ─── Funciones de creacion de respuestas ────────────────────────────
+
+funcion html(respuesta, contenido: Texto) {
+    respuesta.tipo_contenido = "text/html; charset=utf-8"
+    respuesta.cuerpo = contenido
+    respuesta.cabeceras["Content-Type"] = respuesta.tipo_contenido
+    retornar respuesta
+}
+
+funcion texto_plano(respuesta, contenido: Texto) {
+    respuesta.tipo_contenido = "text/plain; charset=utf-8"
+    respuesta.cuerpo = contenido
+    respuesta.cabeceras["Content-Type"] = respuesta.tipo_contenido
+    retornar respuesta
+}
+
 funcion registrar_obtener(servidor, ruta: Texto, manejador) {
     _registrar_ruta_h2(servidor, "GET", ruta, manejador)
 }
