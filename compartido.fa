@@ -58,3 +58,25 @@ funcion valor_texto(celda) -> Texto {
 funcion fijar_texto(celda, valor: Texto) -> Texto {
     retornar _compartido_texto_fijar(celda, valor)
 }
+
+
+# Mapa compartido clave/valor de texto (copia propia bajo el mutex global).
+funcion mapa_nuevo() -> Entero {
+    retornar _compartido_mapa_nuevo()
+}
+
+funcion mapa_fijar(mapa, clave: Texto, valor: Texto) -> Texto {
+    retornar _compartido_mapa_fijar(mapa, clave, valor)
+}
+
+funcion mapa_obtener(mapa, clave: Texto) -> Texto {
+    retornar _compartido_mapa_obtener(mapa, clave)
+}
+
+funcion mapa_eliminar(mapa, clave: Texto) -> Entero {
+    retornar _compartido_mapa_eliminar(mapa, clave)
+}
+
+funcion mapa_largo(mapa) -> Entero {
+    retornar _compartido_mapa_largo(mapa)
+}
