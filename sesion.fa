@@ -23,6 +23,7 @@ importar "std/crypto"
 importar "std/json"
 importar "std/resultado"
 importar "std/redis"
+importar "std/compartido"
 
 # ─── Clases ─────────────────────────────────────────────────────────
 
@@ -46,6 +47,8 @@ clase Almacen {
     seguro
     same_site
     _sesiones
+    # Verdadero si `_sesiones` es un handle de mapa compartido (hilos).
+    _compartido
     # nulo = sesiones en memoria del proceso; si no, cliente de std/redis.
     _redis
 
@@ -55,6 +58,7 @@ clase Almacen {
         este.seguro = seguro
         este.same_site = "Lax"
         este._sesiones = {}
+        este._compartido = falso
         este._redis = nulo
     }
 }
@@ -64,6 +68,55 @@ clase Almacen {
 # `seguro` en verdadero agrega `Secure` a la cookie: hace falta HTTPS.
 funcion almacen(secreto: Texto, duracion_segundos: Entero, seguro: Logico) {
     retornar nuevo Almacen(secreto, duracion_segundos, seguro)
+}
+
+# Almacén en memoria pero con mapa compartido entre hilos (`std/compartido`):
+# apto para `servidor_web.iniciar_concurrente`. Las sesiones se guardan como
+# JSON (mismo formato que el camino Redis).
+funcion almacen_compartido(secreto: Texto, duracion_segundos: Entero, seguro: Logico) {
+    variable a = nuevo Almacen(secreto, duracion_segundos, seguro)
+    a._sesiones = compartido.mapa_nuevo()
+    a._compartido = verdadero
+    retornar a
+}
+
+funcion _mem_guardar(almacen_sesiones, sesion_actual) {
+    si (almacen_sesiones._compartido) {
+        variable texto = resultado.desenvolver(json.serializar({
+            "id": sesion_actual.id,
+            "datos": sesion_actual.datos,
+            "creada_ms": sesion_actual.creada_ms,
+            "expira_ms": sesion_actual.expira_ms
+        }))
+        compartido.mapa_fijar(almacen_sesiones._sesiones, sesion_actual.id, a_texto(texto))
+    } sino {
+        almacen_sesiones._sesiones[sesion_actual.id] = sesion_actual
+    }
+    retornar nulo
+}
+
+funcion _mem_leer(almacen_sesiones, id: Texto) {
+    si (almacen_sesiones._compartido) {
+        variable crudo = compartido.mapa_obtener(almacen_sesiones._sesiones, id)
+        si (crudo == "") {
+            retornar nulo
+        }
+        variable plano = resultado.desenvolver(json.parsear(crudo))
+        si (plano == nulo) {
+            retornar nulo
+        }
+        retornar nuevo Sesion(plano["id"], plano["datos"], plano["creada_ms"], plano["expira_ms"])
+    }
+    retornar almacen_sesiones._sesiones[id]
+}
+
+funcion _mem_borrar(almacen_sesiones, id: Texto) {
+    si (almacen_sesiones._compartido) {
+        compartido.mapa_eliminar(almacen_sesiones._sesiones, id)
+    } sino {
+        almacen_sesiones._sesiones[id] = nulo
+    }
+    retornar nulo
 }
 
 # Almacén en Redis: las sesiones sobreviven al reinicio y las comparten varios
@@ -158,7 +211,7 @@ funcion crear(almacen_sesiones, datos) {
         _guardar_en_redis(almacen_sesiones, nueva)
         retornar nueva
     }
-    almacen_sesiones._sesiones[id] = nueva
+    _mem_guardar(almacen_sesiones, nueva)
     retornar nueva
 }
 
@@ -170,12 +223,12 @@ funcion buscar(almacen_sesiones, id: Texto) {
     si (_usa_redis(almacen_sesiones)) {
         retornar _leer_de_redis(almacen_sesiones, id)
     }
-    variable encontrada = almacen_sesiones._sesiones[id]
+    variable encontrada = _mem_leer(almacen_sesiones, id)
     si (encontrada == nulo) {
         retornar nulo
     }
     si (encontrada.expira_ms <= _ahora_ms()) {
-        almacen_sesiones._sesiones[id] = nulo
+        _mem_borrar(almacen_sesiones, id)
         retornar nulo
     }
     retornar encontrada
@@ -186,7 +239,7 @@ funcion invalidar(almacen_sesiones, id: Texto) {
         redis.eliminar(almacen_sesiones._redis, _clave_de(id))
         retornar nulo
     }
-    almacen_sesiones._sesiones[id] = nulo
+    _mem_borrar(almacen_sesiones, id)
     retornar nulo
 }
 
@@ -197,7 +250,7 @@ funcion renovar(almacen_sesiones, sesion_actual) {
         _guardar_en_redis(almacen_sesiones, sesion_actual)
         retornar sesion_actual
     }
-    almacen_sesiones._sesiones[sesion_actual.id] = sesion_actual
+    _mem_guardar(almacen_sesiones, sesion_actual)
     retornar sesion_actual
 }
 
@@ -213,7 +266,7 @@ funcion rotar(almacen_sesiones, sesion_actual) {
         _guardar_en_redis(almacen_sesiones, renovada)
         retornar renovada
     }
-    almacen_sesiones._sesiones[id_nuevo] = renovada
+    _mem_guardar(almacen_sesiones, renovada)
     retornar renovada
 }
 
@@ -222,14 +275,19 @@ funcion limpiar_expiradas(almacen_sesiones) -> Entero {
         # Redis expira solo: no hay nada que barrer.
         retornar 0
     }
-    variable lista = claves(almacen_sesiones._sesiones)
+    variable lista = []
+    si (almacen_sesiones._compartido) {
+        lista = compartido.mapa_listar_claves(almacen_sesiones._sesiones)
+    } sino {
+        lista = claves(almacen_sesiones._sesiones)
+    }
     variable borradas = 0
     variable ahora = _ahora_ms()
     variable i = 0
     mientras (i < longitud(lista)) {
-        variable candidata = almacen_sesiones._sesiones[lista[i]]
+        variable candidata = _mem_leer(almacen_sesiones, lista[i])
         si (candidata == nulo || candidata.expira_ms <= ahora) {
-            almacen_sesiones._sesiones[lista[i]] = nulo
+            _mem_borrar(almacen_sesiones, lista[i])
             borradas = borradas + 1
         }
         i = i + 1
@@ -242,11 +300,16 @@ funcion cantidad(almacen_sesiones) -> Entero {
         # Contar en Redis necesita SCAN/KEYS, que el cliente todavía no expone.
         retornar -1
     }
-    variable lista = claves(almacen_sesiones._sesiones)
+    variable lista = []
+    si (almacen_sesiones._compartido) {
+        lista = compartido.mapa_listar_claves(almacen_sesiones._sesiones)
+    } sino {
+        lista = claves(almacen_sesiones._sesiones)
+    }
     variable vivas = 0
     variable i = 0
     mientras (i < longitud(lista)) {
-        si (almacen_sesiones._sesiones[lista[i]] != nulo) {
+        si (_mem_leer(almacen_sesiones, lista[i]) != nulo) {
             vivas = vivas + 1
         }
         i = i + 1

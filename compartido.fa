@@ -81,6 +81,6 @@ funcion mapa_largo(mapa) -> Entero {
     retornar _compartido_mapa_largo(mapa)
 }
 
-funcion mapa_claves(mapa) -> Arreglo<Texto> {
+funcion mapa_listar_claves(mapa) -> Arreglo<Texto> {
     retornar _compartido_mapa_claves(mapa)
 }
