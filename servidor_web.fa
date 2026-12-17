@@ -924,6 +924,96 @@ funcion _responder(servidor, socket, respuesta, metodo: Texto, datos_raw: Texto,
     retornar mantener
 }
 
+# Atributo de una cabecera tipo `form-data; name="campo"; filename="x.txt"`.
+funcion _atributo_multipart(linea: Texto, clave: Texto) {
+    variable bajo = a_minusculas(linea)
+    variable buscado = a_minusculas(clave) + "="
+    variable pos = indice_de(bajo, buscado)
+    si (pos < 0) {
+        retornar ""
+    }
+    variable i = pos + longitud(buscado)
+    variable valor = ""
+    si (i < longitud(linea) && linea[i] == "\"") {
+        i = i + 1
+        mientras (i < longitud(linea) && linea[i] != "\"") {
+            valor = valor + linea[i]
+            i = i + 1
+        }
+    } sino {
+        mientras (i < longitud(linea) && linea[i] != ";" && linea[i] != " ") {
+            valor = valor + linea[i]
+            i = i + 1
+        }
+    }
+    retornar valor
+}
+
+# Parámetro de una cabecera, p. ej. `boundary=...` en `multipart/form-data`.
+funcion _parametro_cabecera(valor: Texto, nombre: Texto) {
+    retornar _atributo_multipart(valor, nombre)
+}
+
+# Parsea `multipart/form-data` en `campos` (no archivo) y `archivos` (con
+# nombre/tipo/contenido). Devuelve {"campos": mapa, "archivos": mapa}.
+funcion _parsear_multipart(cuerpo: Texto, boundary: Texto) {
+    variable campos = {}
+    variable archivos = {}
+    variable delim = "--" + boundary
+    variable norm = reemplazar(reemplazar(cuerpo, "\r\n", "\n"), "\r", "\n")
+    variable partes = dividir(norm, delim)
+    variable i = 1
+    mientras (i < longitud(partes)) {
+        variable parte = partes[i]
+        si (empieza_con(parte, "--")) {
+            romper
+        }
+        si (empieza_con(parte, "\n")) {
+            parte = subcadena(parte, 1, longitud(parte) - 1)
+        }
+        variable fin_cab = indice_de(parte, "\n\n")
+        si (fin_cab < 0) {
+            i = i + 1
+            continuar
+        }
+        variable cab_txt = subcadena(parte, 0, fin_cab)
+        variable contenido = subcadena(parte, fin_cab + 2, longitud(parte) - (fin_cab + 2))
+        si (termina_con(contenido, "\n")) {
+            contenido = subcadena(contenido, 0, longitud(contenido) - 1)
+        }
+        variable lineas = dividir(cab_txt, "\n")
+        variable nombre = ""
+        variable archivo = nulo
+        variable tipo_parte = "application/octet-stream"
+        variable j = 0
+        mientras (j < longitud(lineas)) {
+            variable linea = lineas[j]
+            variable baja = a_minusculas(linea)
+            si (empieza_con(baja, "content-disposition:")) {
+                nombre = _atributo_multipart(linea, "name")
+                variable fn = _atributo_multipart(linea, "filename")
+                si (fn != "") {
+                    archivo = fn
+                }
+            } sino {
+                si (empieza_con(baja, "content-type:")) {
+                    tipo_parte = recortar_derecha(recortar_izquierda(subcadena(linea, 13, longitud(linea) - 13)))
+                }
+            }
+            j = j + 1
+        }
+        si (nombre != "") {
+            si (archivo != nulo) {
+                archivos[nombre] = {"nombre": archivo, "tipo": tipo_parte, "contenido": contenido}
+            } sino {
+                campos[nombre] = contenido
+            }
+        }
+        i = i + 1
+    }
+    retornar {"campos": campos, "archivos": archivos}
+}
+
 # Devuelve verdadero si la conexión debe seguir abierta (keep-alive).
 funcion _manejar_solicitud(servidor, socket, datos_raw: Texto) -> Logico {
     variable t0 = _sistema_tiempo_ms()
@@ -956,6 +1046,7 @@ funcion _manejar_solicitud(servidor, socket, datos_raw: Texto) -> Logico {
     si (longitud(query) > 0) {
         parametros = _query_parsear(query)
     }
+    variable archivos_mp = {}
 
     # Formularios HTML clásicos: los campos viajan en el cuerpo, no en la URL.
     # Sin esto cualquier `<form method="post">` llega vacío.
@@ -969,6 +1060,21 @@ funcion _manejar_solicitud(servidor, socket, datos_raw: Texto) -> Logico {
                 parametros[nombres[k]] = del_cuerpo[nombres[k]]
                 k = k + 1
             }
+        } sino {
+            si (tipo != nulo && contiene(a_minusculas(tipo), "multipart/form-data") && longitud(cuerpo) > 0) {
+                variable boundary = _parametro_cabecera(tipo, "boundary")
+                si (boundary != "") {
+                    variable mp = _parsear_multipart(cuerpo, boundary)
+                    variable campos_mp = mp["campos"]
+                    variable nombres_mp = claves(campos_mp)
+                    variable km = 0
+                    mientras (km < longitud(nombres_mp)) {
+                        parametros[nombres_mp[km]] = campos_mp[nombres_mp[km]]
+                        km = km + 1
+                    }
+                    archivos_mp = mp["archivos"]
+                }
+            }
         }
     }
 
@@ -978,6 +1084,7 @@ funcion _manejar_solicitud(servidor, socket, datos_raw: Texto) -> Logico {
     solicitud.cabeceras = cabeceras
     solicitud.cuerpo = cuerpo
     solicitud.parametros = parametros
+    solicitud.archivos = archivos_mp
 
     # `ip` es el cliente (para logs y rate limit); `ip_local` es la dirección
     # del servidor en esa conexión.
