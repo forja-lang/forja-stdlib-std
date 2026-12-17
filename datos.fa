@@ -88,6 +88,67 @@ funcion cerrar(db) {
     retornar sqlite.cerrar(db)
 }
 
+# ─── Pool de conexiones ─────────────────────────────────────────────
+
+clase PoolDatos {
+    ruta
+    tamano
+    libres
+
+    constructor(ruta: Texto, tamano: Entero, primera) {
+        este.ruta = ruta
+        este.tamano = tamano
+        este.libres = [primera]
+    }
+}
+
+# Abre la primera conexión (para validar la ruta) y arma un pool que reutiliza
+# conexiones hasta `tamano`; `pool_tomar`/`pool_devolver` lo usan.
+funcion pool_abrir(ruta: Texto, tamano: Entero) -> Resultado<PoolDatos, ErrorDatos> {
+    variable n = tamano
+    si (n < 1) { n = 1 }
+    variable r = abrir(ruta)
+    coincidir (r) {
+        caso Ok(db) -> { retornar Ok(nuevo PoolDatos(ruta, n, db)) }
+        caso Error(e) -> { retornar Error(e) }
+        caso _ -> { retornar Error(nuevo ErrorDatos("No se pudo abrir la base", 1)) }
+    }
+}
+
+funcion pool_tomar(pool) -> Resultado<Entero, ErrorDatos> {
+    si (longitud(pool.libres) > 0) {
+        variable db = pool.libres[longitud(pool.libres) - 1]
+        variable resto = []
+        variable i = 0
+        mientras (i < longitud(pool.libres) - 1) {
+            resto = resto + [pool.libres[i]]
+            i = i + 1
+        }
+        pool.libres = resto
+        retornar Ok(db)
+    }
+    retornar abrir(pool.ruta)
+}
+
+funcion pool_devolver(pool, db) {
+    si (longitud(pool.libres) < pool.tamano) {
+        pool.libres = pool.libres + [db]
+    } sino {
+        cerrar(db)
+    }
+    retornar nulo
+}
+
+funcion pool_cerrar(pool) {
+    variable i = 0
+    mientras (i < longitud(pool.libres)) {
+        cerrar(pool.libres[i])
+        i = i + 1
+    }
+    pool.libres = []
+    retornar nulo
+}
+
 # ─── Migraciones ────────────────────────────────────────────────────
 
 # Crea la tabla de control de migraciones si no existe.

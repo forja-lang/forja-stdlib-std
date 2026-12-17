@@ -55,6 +55,19 @@ funcion desconectar(cliente) {
     retornar nulo
 }
 
+# Reconecta usando el host/puerto guardados en el cliente. Devuelve verdadero
+# si el nuevo socket quedó activo.
+funcion reconectar(cliente) -> Logico {
+    _socket_cerrar(cliente._socket)
+    cliente._socket = _socket_tcp_conectar(cliente.host, cliente.puerto)
+    cliente._buffer = ""
+    si (cliente._socket == nulo || cliente._socket == -1) {
+        retornar falso
+    }
+    _socket_fijar_timeout(cliente._socket, 5000)
+    retornar verdadero
+}
+
 # ─── Codificación RESP ──────────────────────────────────────────────
 
 # Codifica un comando como array de bulk strings (la forma canónica de RESP).
@@ -175,7 +188,16 @@ funcion _resp_parsear(texto: Texto, pos: Entero) {
 # Envía un comando y devuelve la respuesta parseada completa:
 # {"tipo", "valor", "fin"}. Devuelve nulo si la conexión se cerró.
 funcion comando_crudo(cliente, argumentos) {
-    _socket_enviar(cliente._socket, _resp_codificar(argumentos))
+    variable enviados = _socket_enviar(cliente._socket, _resp_codificar(argumentos))
+    si (enviados == nulo || enviados < 0) {
+        si (!reconectar(cliente)) {
+            retornar nulo
+        }
+        enviados = _socket_enviar(cliente._socket, _resp_codificar(argumentos))
+        si (enviados == nulo || enviados < 0) {
+            retornar nulo
+        }
+    }
 
     variable esperando = verdadero
     variable intentos = 0
@@ -382,4 +404,124 @@ funcion recibir_crudo(cliente, max_bytes: Entero) {
         retornar ""
     }
     retornar trozo
+}
+
+# ─── Pool de conexiones ─────────────────────────────────────────────
+
+clase PoolRedis {
+    host
+    puerto
+    tamano
+    libres
+
+    constructor(host: Texto, puerto: Entero, tamano: Entero) {
+        este.host = host
+        este.puerto = puerto
+        este.tamano = tamano
+        este.libres = []
+    }
+}
+
+funcion pool_crear(host: Texto, puerto: Entero, tamano: Entero) {
+    variable n = tamano
+    si (n < 1) { n = 1 }
+    retornar nuevo PoolRedis(host, puerto, n)
+}
+
+# Toma una conexión libre o abre una nueva si el pool está vacío.
+funcion pool_tomar(pool) {
+    si (longitud(pool.libres) > 0) {
+        variable c = pool.libres[longitud(pool.libres) - 1]
+        pool.libres = subcadena_arreglo(pool.libres, 0, longitud(pool.libres) - 1)
+        si (!_socket_activo(c._socket)) {
+            si (!reconectar(c)) {
+                retornar conectar(pool.host, pool.puerto)
+            }
+        }
+        retornar c
+    }
+    retornar conectar(pool.host, pool.puerto)
+}
+
+funcion subcadena_arreglo(a, ini: Entero, fin: Entero) {
+    variable r = []
+    variable i = ini
+    mientras (i < fin) {
+        r = r + [a[i]]
+        i = i + 1
+    }
+    retornar r
+}
+
+funcion pool_devolver(pool, cliente) {
+    si (longitud(pool.libres) < pool.tamano) {
+        pool.libres = pool.libres + [cliente]
+    } sino {
+        desconectar(cliente)
+    }
+    retornar nulo
+}
+
+funcion pool_cerrar(pool) {
+    variable i = 0
+    mientras (i < longitud(pool.libres)) {
+        desconectar(pool.libres[i])
+        i = i + 1
+    }
+    pool.libres = []
+    retornar nulo
+}
+
+# ─── Pub/Sub bloqueante ─────────────────────────────────────────────
+
+# Se suscribe a uno o más canales; deja el socket sin timeout para esperar
+# mensajes con `recibir_mensaje`.
+funcion suscribir(cliente, canales) {
+    variable argumentos = ["SUBSCRIBE"]
+    variable i = 0
+    mientras (i < longitud(canales)) {
+        argumentos = argumentos + [a_texto(canales[i])]
+        i = i + 1
+    }
+    variable respuesta = comando_crudo(cliente, argumentos)
+    si (respuesta == nulo) {
+        retornar falso
+    }
+    _socket_fijar_timeout(cliente._socket, 0)
+    retornar respuesta["tipo"] == "arreglo"
+}
+
+funcion desuscribir(cliente, canales) {
+    variable argumentos = ["UNSUBSCRIBE"]
+    variable i = 0
+    mientras (i < longitud(canales)) {
+        argumentos = argumentos + [a_texto(canales[i])]
+        i = i + 1
+    }
+    variable respuesta = comando_crudo(cliente, argumentos)
+    retornar respuesta != nulo
+}
+
+# Espera el próximo mensaje de una suscripción. Devuelve
+# {"canal": texto, "mensaje": texto} o nulo si la conexión se cerró.
+funcion recibir_mensaje(cliente) {
+    mientras (verdadero) {
+        variable respuesta = _resp_parsear(cliente._buffer, 0)
+        si (respuesta == nulo) {
+            variable trozo = _socket_recibir(cliente._socket, 8192)
+            si (trozo == nulo || trozo == "") {
+                retornar nulo
+            }
+            cliente._buffer = cliente._buffer + trozo
+            continuar
+        }
+        variable fin = respuesta["fin"]
+        cliente._buffer = subcadena(cliente._buffer, fin, longitud(cliente._buffer) - fin)
+        si (respuesta["tipo"] == "arreglo") {
+            variable v = respuesta["valor"]
+            si (longitud(v) >= 3 && a_texto(v[0]) == "message") {
+                retornar {"canal": a_texto(v[1]), "mensaje": a_texto(v[2])}
+            }
+        }
+    }
 }
