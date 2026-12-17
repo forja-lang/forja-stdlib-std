@@ -1231,6 +1231,56 @@ funcion _responder_error_de_entrada(socket, codigo: Entero, mensaje: Texto) {
 
 # ─── Inicio del servidor ────────────────────────────────────────────
 
+funcion _atender_conexion(servidor, cliente) {
+    # Timeout de 10 s de inactividad: con keep-alive también sirve para
+    # cerrar conexiones ociosas (el socket devuelve "" y se sale del bucle).
+    _socket_fijar_timeout(cliente, 10000)
+
+    # ─── Bucle keep-alive ────────────────────────────────────────────
+    variable resto = ""
+    variable seguir = verdadero
+    variable atendidas = 0
+    mientras (seguir && atendidas < MAX_PETICIONES_CONEXION && servidor._corriendo) {
+        variable lectura = _leer_solicitud(cliente, servidor._max_cuerpo, resto)
+        si (lectura == nulo) {
+            romper
+        }
+        variable error_entrada = lectura["error"]
+        si (error_entrada == 413) {
+            _responder_error_de_entrada(cliente, 413, "El cuerpo supera el límite permitido")
+            romper
+        }
+        si (error_entrada == 431) {
+            _responder_error_de_entrada(cliente, 431, "Cabeceras demasiado grandes")
+            romper
+        }
+        variable datos = lectura["datos"]
+        resto = lectura["resto"]
+        si (datos == "") {
+            romper
+        }
+
+        # ─── Detección de protocolo ─────────────────────────────────
+        # HTTP/2 h2c: el preface "PRI * HTTP/2.0" identifica una conexion H2
+        si (empieza_con(datos, "PRI * HTTP/2.0")) {
+            imprimir("[servidor_web] Conexion HTTP/2 (h2c) detectada en puerto " + a_texto(servidor._puerto))
+            imprimir("[servidor_web] Usa 'importar \"std/servidor_h2\"' y ServidorH2 para manejar HTTP/2")
+            romper
+        }
+
+        # HTTP/2 via Upgrade: h2c
+        si (contiene(datos, "Upgrade: h2c") || contiene(datos, "HTTP2-Settings")) {
+            imprimir("[servidor_web] Solicitud HTTP/1.1 con upgrade h2c detectada")
+            imprimir("[servidor_web] Usa 'importar \"std/servidor_h2\"' y ServidorH2 para manejar HTTP/2")
+            romper
+        }
+
+        seguir = _manejar_solicitud(servidor, cliente, datos)
+        atendidas = atendidas + 1
+    }
+    _socket_cerrar(cliente)
+}
+
 funcion iniciar(servidor) {
     servidor._corriendo = verdadero
     servidor._inicio_ms = _sistema_tiempo_ms()
@@ -1256,55 +1306,34 @@ funcion iniciar(servidor) {
             continuar
         }
 
-        # Timeout de 10 s de inactividad: con keep-alive también sirve para
-        # cerrar conexiones ociosas (el socket devuelve "" y se sale del bucle).
-        _socket_fijar_timeout(cliente, 10000)
-
-        # ─── Bucle keep-alive ────────────────────────────────────────────
-        variable resto = ""
-        variable seguir = verdadero
-        variable atendidas = 0
-        mientras (seguir && atendidas < MAX_PETICIONES_CONEXION && servidor._corriendo) {
-            variable lectura = _leer_solicitud(cliente, servidor._max_cuerpo, resto)
-            si (lectura == nulo) {
-                romper
-            }
-            variable error_entrada = lectura["error"]
-            si (error_entrada == 413) {
-                _responder_error_de_entrada(cliente, 413, "El cuerpo supera el límite permitido")
-                romper
-            }
-            si (error_entrada == 431) {
-                _responder_error_de_entrada(cliente, 431, "Cabeceras demasiado grandes")
-                romper
-            }
-            variable datos = lectura["datos"]
-            resto = lectura["resto"]
-            si (datos == "") {
-                romper
-            }
-
-            # ─── Detección de protocolo ─────────────────────────────────
-            # HTTP/2 h2c: el preface "PRI * HTTP/2.0" identifica una conexion H2
-            si (empieza_con(datos, "PRI * HTTP/2.0")) {
-                imprimir("[servidor_web] Conexion HTTP/2 (h2c) detectada en puerto " + a_texto(servidor._puerto))
-                imprimir("[servidor_web] Usa 'importar \"std/servidor_h2\"' y ServidorH2 para manejar HTTP/2")
-                romper
-            }
-
-            # HTTP/2 via Upgrade: h2c
-            si (contiene(datos, "Upgrade: h2c") || contiene(datos, "HTTP2-Settings")) {
-                imprimir("[servidor_web] Solicitud HTTP/1.1 con upgrade h2c detectada")
-                imprimir("[servidor_web] Usa 'importar \"std/servidor_h2\"' y ServidorH2 para manejar HTTP/2")
-                romper
-            }
-
-            seguir = _manejar_solicitud(servidor, cliente, datos)
-            atendidas = atendidas + 1
-        }
-        _socket_cerrar(cliente)
+        _atender_conexion(servidor, cliente)
     }
 
+    _socket_cerrar(servidor_socket)
+}
+
+# Como `iniciar`, pero atiende cada conexión en un `hilo` (AOT comparte el
+# heap; en la VM cada hilo clona el montículo: usar `std/compartido` para el
+# estado mutable del servidor).
+funcion iniciar_concurrente(servidor) {
+    servidor._corriendo = verdadero
+    servidor._inicio_ms = _sistema_tiempo_ms()
+    log.informacion("Servidor web Forja (concurrente) iniciado en http://" + servidor._host + ":" + a_texto(servidor._puerto) + "/")
+    variable servidor_socket = _socket_tcp_escuchar(servidor._puerto, 128)
+    si (servidor_socket == nulo) {
+        imprimir("Error al iniciar servidor en puerto " + a_texto(servidor._puerto))
+        servidor._corriendo = falso
+        retornar
+    }
+    mientras (servidor._corriendo) {
+        variable cliente = _socket_aceptar(servidor_socket)
+        si (cliente == nulo || cliente == -1) {
+            continuar
+        }
+        hilo {
+            _atender_conexion(servidor, cliente)
+        }
+    }
     _socket_cerrar(servidor_socket)
 }
 
