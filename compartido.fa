@@ -44,3 +44,17 @@ funcion sumar(celda, delta) {
 funcion intercambiar(celda, nuevo) {
     retornar _compartido_fijar(celda, nuevo)
 }
+
+# Celdas compartidas de texto: se guarda una copia propia bajo el mutex, así
+# que los hilos (que clonan el montículo en la VM) ven los cambios.
+funcion nuevo_texto(valor: Texto) -> Entero {
+    retornar _compartido_texto_nuevo(valor)
+}
+
+funcion valor_texto(celda) -> Texto {
+    retornar _compartido_texto_obtener(celda)
+}
+
+funcion fijar_texto(celda, valor: Texto) -> Texto {
+    retornar _compartido_texto_fijar(celda, valor)
+}
