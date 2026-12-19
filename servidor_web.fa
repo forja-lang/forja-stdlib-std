@@ -1242,15 +1242,15 @@ funcion _atender_conexion(servidor, cliente) {
     _socket_fijar_timeout(cliente, 10000)
 
     # ─── Bucle keep-alive ────────────────────────────────────────────
-    variable resto = ""
-    variable seguir = verdadero
-    variable atendidas = 0
+    variable resto: Texto = ""
+    variable seguir: Booleano = verdadero
+    variable atendidas: Entero = 0
     mientras (seguir && atendidas < MAX_PETICIONES_CONEXION && servidor._corriendo) {
         variable lectura = _leer_solicitud(cliente, servidor._max_cuerpo, resto)
         si (lectura == nulo) {
             romper
         }
-        variable error_entrada = lectura["error"]
+        variable error_entrada: Entero = lectura["error"]
         si (error_entrada == 413) {
             _responder_error_de_entrada(cliente, 413, "El cuerpo supera el límite permitido")
             romper
@@ -1259,7 +1259,7 @@ funcion _atender_conexion(servidor, cliente) {
             _responder_error_de_entrada(cliente, 431, "Cabeceras demasiado grandes")
             romper
         }
-        variable datos = lectura["datos"]
+        variable datos: Texto = lectura["datos"]
         resto = lectura["resto"]
         si (datos == "") {
             romper
