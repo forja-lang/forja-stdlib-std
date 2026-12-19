@@ -9,6 +9,7 @@
 importar "std/colecciones"
 importar "std/compartido"
 importar "std/log"
+importar "std/tls"
 importar "std/gzip"
 importar "std/ruta"
 importar "std/texto"
@@ -89,6 +90,8 @@ clase ServidorWeb {
     _max_cuerpo
     _requests
     _metricas
+    _tls_cert
+    _tls_key
     _inicio_ms
     _seguridad
     _hsts
@@ -114,6 +117,8 @@ clase ServidorWeb {
         este._requests = compartido.nueva(0)
         # Contadores por código de estado en un mapa compartido (sirve con hilos).
         este._metricas = compartido.mapa_nuevo()
+        este._tls_cert = nulo
+        este._tls_key = nulo
         este._inicio_ms = 0
         este._seguridad = falso
         este._hsts = falso
@@ -1305,6 +1310,12 @@ funcion iniciar(servidor) {
         si (cliente == -1) {
             continuar
         }
+        si (servidor._tls_cert != nulo) {
+            si (!tls.aceptar(cliente, servidor._tls_cert, servidor._tls_key)) {
+                _socket_cerrar(cliente)
+                continuar
+            }
+        }
 
         _atender_conexion(servidor, cliente)
     }
@@ -1330,11 +1341,23 @@ funcion iniciar_concurrente(servidor) {
         si (cliente == nulo || cliente == -1) {
             continuar
         }
+        si (servidor._tls_cert != nulo) {
+            si (!tls.aceptar(cliente, servidor._tls_cert, servidor._tls_key)) {
+                _socket_cerrar(cliente)
+                continuar
+            }
+        }
         hilo {
             _atender_conexion(servidor, cliente)
         }
     }
     _socket_cerrar(servidor_socket)
+}
+
+funcion iniciar_tls(servidor, cert: Texto, key: Texto) {
+    servidor._tls_cert = cert
+    servidor._tls_key = key
+    iniciar(servidor)
 }
 
 funcion detener(servidor) {

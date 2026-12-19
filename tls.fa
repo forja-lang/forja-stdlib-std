@@ -29,6 +29,10 @@ funcion recibir(conn: Entero, tamano: Entero) -> Resultado<Texto, ErrorTLS> {
     retornar _tls_recibir(conn, tamano);
 }
 
+funcion aceptar(socket: Entero, cert: Texto, key: Texto) -> Logico {
+    retornar _tls_aceptar(socket, cert, key);
+}
+
 funcion cerrar(conn: Entero) {
     _tls_cerrar(conn);
 }
