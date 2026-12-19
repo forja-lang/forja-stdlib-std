@@ -84,3 +84,9 @@ funcion mapa_largo(mapa) -> Entero {
 funcion mapa_listar_claves(mapa) -> Arreglo<Texto> {
     retornar _compartido_mapa_claves(mapa)
 }
+
+# Reemplaza el valor solo si coincide con `esperado`; devuelve el valor
+# anterior (cadena vacía si no existía). Base para incrementos atómicos.
+funcion mapa_cas(mapa, clave: Texto, esperado: Texto, nuevo: Texto) -> Texto {
+    retornar _compartido_mapa_cas(mapa, clave, esperado, nuevo)
+}

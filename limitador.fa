@@ -51,17 +51,26 @@ funcion _guardar(l, clave: Texto, intentos: Entero, reinicia: Entero) {
 # Registra un intento. Verdadero si todavía está dentro del límite.
 funcion permitir(l, clave: Texto) -> Logico {
     variable ahora = _sistema_tiempo_ms()
-    variable registro = _leer(l, clave)
-    si (registro == nulo || registro[1] <= ahora) {
-        _guardar(l, clave, 1, ahora + l.ventana_ms)
-        retornar l.maximo >= 1
+    mientras (verdadero) {
+        variable crudo = compartido.mapa_obtener(l._estado, clave)
+        variable registro = _leer(l, clave)
+        si (registro == nulo || registro[1] <= ahora) {
+            variable nuevo = "1|" + a_texto(ahora + l.ventana_ms)
+            si (compartido.mapa_cas(l._estado, clave, crudo, nuevo) == crudo) {
+                retornar l.maximo >= 1
+            }
+        } sino {
+            variable intentos = registro[0]
+            si (intentos >= l.maximo) {
+                retornar falso
+            }
+            variable nuevo = a_texto(intentos + 1) + "|" + a_texto(registro[1])
+            si (compartido.mapa_cas(l._estado, clave, crudo, nuevo) == crudo) {
+                retornar verdadero
+            }
+        }
     }
-    variable intentos = registro[0]
-    si (intentos >= l.maximo) {
-        retornar falso
-    }
-    _guardar(l, clave, intentos + 1, registro[1])
-    retornar verdadero
+    retornar falso
 }
 
 # Intentos que le quedan a la clave (0 si está bloqueada).
