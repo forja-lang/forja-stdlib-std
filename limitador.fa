@@ -10,12 +10,10 @@
 #   limitador.reiniciar(l, "login:" + ip)        # tras un login exitoso
 #
 # Ventana fija: se abre con el primer intento y se reinicia sola al vencer.
-# En memoria del proceso (con `hilo {}` no se comparte; ver N11 del plan web).
-# Base para rate limiting de login, de API y de formularios.
+# El estado vive en un mapa compartido (`std/compartido`), así que sirve con
+# `hilo { }` / `servidor_web.iniciar_concurrente` tanto en la VM como en AOT.
+importar "std/compartido"
 
-importar "std/colecciones"
-
-# ─── Clase ──────────────────────────────────────────────────────────
 clase Limitador {
     maximo
     ventana_ms
@@ -24,7 +22,7 @@ clase Limitador {
     constructor(maximo: Entero, ventana_segundos: Entero) {
         este.maximo = maximo
         este.ventana_ms = ventana_segundos * 1000
-        este._estado = {}
+        este._estado = compartido.mapa_nuevo()
     }
 }
 
@@ -32,32 +30,47 @@ funcion limitador(maximo: Entero, ventana_segundos: Entero) {
     retornar nuevo Limitador(maximo, ventana_segundos)
 }
 
-# ─── Operaciones ────────────────────────────────────────────────────
+# Registro de una clave: [intentos, reinicia_ms] o nulo (cadena vacía).
+funcion _leer(l, clave: Texto) {
+    variable crudo = compartido.mapa_obtener(l._estado, clave)
+    si (crudo == "") {
+        retornar nulo
+    }
+    variable partes = dividir(crudo, "|")
+    si (longitud(partes) < 2) {
+        retornar nulo
+    }
+    retornar [a_entero(partes[0]), a_entero(partes[1])]
+}
+
+funcion _guardar(l, clave: Texto, intentos: Entero, reinicia: Entero) {
+    compartido.mapa_fijar(l._estado, clave, a_texto(intentos) + "|" + a_texto(reinicia))
+    retornar nulo
+}
 
 # Registra un intento. Verdadero si todavía está dentro del límite.
-# Un contador nuevo (o vencido) también consume su primer intento.
 funcion permitir(l, clave: Texto) -> Logico {
     variable ahora = _sistema_tiempo_ms()
-    variable registro = l._estado[clave]
-    si (registro == nulo || registro["reinicia_ms"] <= ahora) {
-        l._estado[clave] = {"intentos": 1, "reinicia_ms": ahora + l.ventana_ms}
+    variable registro = _leer(l, clave)
+    si (registro == nulo || registro[1] <= ahora) {
+        _guardar(l, clave, 1, ahora + l.ventana_ms)
         retornar l.maximo >= 1
     }
-    si (registro["intentos"] >= l.maximo) {
+    variable intentos = registro[0]
+    si (intentos >= l.maximo) {
         retornar falso
     }
-    registro["intentos"] = registro["intentos"] + 1
-    l._estado[clave] = registro
+    _guardar(l, clave, intentos + 1, registro[1])
     retornar verdadero
 }
 
 # Intentos que le quedan a la clave (0 si está bloqueada).
 funcion restantes(l, clave: Texto) -> Entero {
-    variable registro = l._estado[clave]
-    si (registro == nulo || registro["reinicia_ms"] <= _sistema_tiempo_ms()) {
+    variable registro = _leer(l, clave)
+    si (registro == nulo || registro[1] <= _sistema_tiempo_ms()) {
         retornar l.maximo
     }
-    variable usados = registro["intentos"]
+    variable usados = registro[0]
     si (usados >= l.maximo) {
         retornar 0
     }
@@ -66,11 +79,11 @@ funcion restantes(l, clave: Texto) -> Entero {
 
 # Milisegundos hasta que la clave se desbloquee (0 si ya está libre).
 funcion espera_ms(l, clave: Texto) -> Entero {
-    variable registro = l._estado[clave]
+    variable registro = _leer(l, clave)
     si (registro == nulo) {
         retornar 0
     }
-    variable falta = registro["reinicia_ms"] - _sistema_tiempo_ms()
+    variable falta = registro[1] - _sistema_tiempo_ms()
     si (falta < 0) {
         retornar 0
     }
@@ -78,20 +91,19 @@ funcion espera_ms(l, clave: Texto) -> Entero {
 }
 
 funcion reiniciar(l, clave: Texto) {
-    l._estado[clave] = nulo
+    compartido.mapa_eliminar(l._estado, clave)
     retornar nulo
 }
 
-# Olvida los registros vencidos (llamar periódicamente en un proceso largo).
 funcion limpiar(l) -> Entero {
-    variable lista = claves(l._estado)
+    variable lista = compartido.mapa_listar_claves(l._estado)
     variable ahora = _sistema_tiempo_ms()
     variable borrados = 0
     variable i = 0
     mientras (i < longitud(lista)) {
-        variable registro = l._estado[lista[i]]
-        si (registro == nulo || registro["reinicia_ms"] <= ahora) {
-            l._estado[lista[i]] = nulo
+        variable registro = _leer(l, lista[i])
+        si (registro == nulo || registro[1] <= ahora) {
+            compartido.mapa_eliminar(l._estado, lista[i])
             borrados = borrados + 1
         }
         i = i + 1
