@@ -757,7 +757,7 @@ funcion habilitar_salud(servidor) {
 
     registrar_obtener(servidor, "/metricas", func(peticion, respuesta) {
         variable partes = []
-        variable lista = compartido.mapa_claves(servidor._metricas)
+        variable lista = compartido.mapa_listar_claves(servidor._metricas)
         variable i = 0
         mientras (i < longitud(lista)) {
             partes = partes + ["\"" + lista[i] + "\":" + compartido.mapa_obtener(servidor._metricas, lista[i])]
