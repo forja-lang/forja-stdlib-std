@@ -236,4 +236,29 @@ res_propia.cabeceras["Content-Security-Policy"] = "default-src 'none'"
 servidor_web._cabeceras_seguridad(res_propia, falso)
 comprobar_texto("seguridad: respeta la CSP del handler", res_propia.cabeceras["Content-Security-Policy"], "default-src 'none'")
 
+# ─── Recarga en desarrollo (`forja web dev`) ────────────────────────
+_env_establecer("FORJA_WEB_DEV", "1")
+_env_establecer("FORJA_WEB_DEV_TOKEN", "t-123")
+variable res_dev = nuevo RespuestaHTTP()
+res_dev.tipo_contenido = "text/html; charset=utf-8"
+res_dev.cabeceras["Content-Type"] = res_dev.tipo_contenido
+res_dev.cuerpo = "<html><body>hola</body></html>"
+servidor_web._inyectar_dev(res_dev)
+comprobar("dev: inyecta script", contiene(res_dev.cuerpo, "/__forja_dev.js"))
+comprobar_texto("dev: Content-Length actualizado", res_dev.cabeceras["Content-Length"], a_texto(longitud_utf8(res_dev.cuerpo)))
+comprobar_texto("dev: sin cache", res_dev.cabeceras["Cache-Control"], "no-store")
+variable res_no_html = nuevo RespuestaHTTP()
+res_no_html.tipo_contenido = "text/plain"
+res_no_html.cabeceras["Content-Type"] = "text/plain"
+res_no_html.cuerpo = "hola"
+servidor_web._inyectar_dev(res_no_html)
+comprobar("dev: no toca texto plano", !contiene(res_no_html.cuerpo, "__forja_dev.js"))
+_env_establecer("FORJA_WEB_DEV", "0")
+variable res_prod = nuevo RespuestaHTTP()
+res_prod.tipo_contenido = "text/html"
+res_prod.cabeceras["Content-Type"] = "text/html"
+res_prod.cuerpo = "<html><body>hola</body></html>"
+servidor_web._inyectar_dev(res_prod)
+comprobar("prod: no inyecta", !contiene(res_prod.cuerpo, "__forja_dev.js"))
+
 resumen()

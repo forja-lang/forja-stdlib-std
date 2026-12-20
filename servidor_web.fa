@@ -710,7 +710,7 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
     }
     # gzip para estáticos completos (no para rangos 206/416).
     variable acepta = cabeceras["accept-encoding"]
-    si (respuesta.codigo == 200 && acepta != nulo && contiene(a_minusculas(acepta), "gzip")) {
+    si (respuesta.codigo == 200 && !_dev_activo() && acepta != nulo && contiene(a_minusculas(acepta), "gzip")) {
         variable comprimido = gzip.comprimir_b64(contenido)
         respuesta.cabeceras["Content-Encoding"] = "gzip"
         respuesta.cabeceras["Vary"] = "Accept-Encoding"
@@ -911,6 +911,42 @@ funcion _metodos_que_manejan(servidor, ruta: Texto) {
     retornar metodos
 }
 
+# ─── Recarga en desarrollo (`forja web dev`) ─────────────────────────
+# El CLI prende `FORJA_WEB_DEV=1` y fija un `FORJA_WEB_DEV_TOKEN` nuevo en
+# cada reinicio del proceso; la página inyecta `/__forja_dev.js`, que consulta
+# el token y recarga el navegador cuando cambia.
+funcion _dev_activo() -> Logico {
+    variable modo = _env("FORJA_WEB_DEV")
+    retornar modo != nulo && modo == "1"
+}
+
+funcion _dev_token() -> Texto {
+    variable token = _env("FORJA_WEB_DEV_TOKEN")
+    si (token == nulo) { retornar "" }
+    retornar token
+}
+
+func _inyectar_dev(respuesta) {
+    si (!_dev_activo() || respuesta.codigo != 200 || respuesta.cuerpo_b64 != "") {
+        retornar
+    }
+    variable cuerpo = respuesta.cuerpo
+    si (cuerpo == "" || contiene(cuerpo, "/__forja_dev.js")) {
+        retornar
+    }
+    variable tipo = respuesta.tipo_contenido
+    si (tipo == "") {
+        variable cab_tipo = respuesta.cabeceras["Content-Type"]
+        si (cab_tipo != nulo) { tipo = cab_tipo }
+    }
+    si (!contiene(a_minusculas(tipo), "text/html")) {
+        retornar
+    }
+    respuesta.cuerpo = cuerpo + "<script src=\"/__forja_dev.js\"></script>"
+    respuesta.cabeceras["Content-Length"] = a_texto(longitud_utf8(respuesta.cuerpo))
+    respuesta.cabeceras["Cache-Control"] = "no-store"
+}
+
 # ─── Manejo de solicitudes ──────────────────────────────────────────
 
 # Cierra el ciclo de una respuesta: `HEAD`, keep-alive, envío, métrica y log.
@@ -925,6 +961,9 @@ funcion _responder(servidor, socket, respuesta, metodo: Texto, datos_raw: Texto,
 
     si (servidor._seguridad) {
         _cabeceras_seguridad(respuesta, servidor._hsts)
+    }
+    si (metodo != "HEAD") {
+        _inyectar_dev(respuesta)
     }
     _aplicar_head(metodo, respuesta)
     variable mantener = _fijar_conexion(respuesta, datos_raw, cabeceras)
@@ -1059,6 +1098,25 @@ funcion _manejar_solicitud(servidor, socket, datos_raw: Texto) -> Logico {
     si (pos_q >= 0) {
         ruta = subcadena(ruta_completa, 0, pos_q)
         query = subcadena(ruta_completa, pos_q+1, longitud(ruta_completa) - (pos_q+1))
+    }
+
+    si (_dev_activo() && metodo == "GET" && ruta == "/__forja_dev_token") {
+        variable r_dev = nuevo RespuestaHTTP()
+        r_dev.codigo = 200
+        r_dev.tipo_contenido = "text/plain; charset=utf-8"
+        r_dev.cabeceras["Content-Type"] = r_dev.tipo_contenido
+        r_dev.cabeceras["Cache-Control"] = "no-store"
+        r_dev.cuerpo = _dev_token()
+        retornar _responder(servidor, socket, r_dev, metodo, datos_raw, cabeceras, ruta, t0)
+    }
+    si (_dev_activo() && metodo == "GET" && ruta == "/__forja_dev.js") {
+        variable r_js = nuevo RespuestaHTTP()
+        r_js.codigo = 200
+        r_js.tipo_contenido = "application/javascript; charset=utf-8"
+        r_js.cabeceras["Content-Type"] = r_js.tipo_contenido
+        r_js.cabeceras["Cache-Control"] = "no-store"
+        r_js.cuerpo = "(function(){var a=null;function v(){fetch('/__forja_dev_token',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){if(a===null){a=t}else if(t!==a){location.reload()}}).catch(function(){})}setInterval(v,400)})();"
+        retornar _responder(servidor, socket, r_js, metodo, datos_raw, cabeceras, ruta, t0)
     }
 
     variable parametros = {}
