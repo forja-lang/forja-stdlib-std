@@ -926,7 +926,7 @@ funcion _dev_token() -> Texto {
     retornar token
 }
 
-func _inyectar_dev(respuesta) {
+funcion _inyectar_dev(respuesta) {
     si (!_dev_activo() || respuesta.codigo != 200 || respuesta.cuerpo_b64 != "") {
         retornar
     }
