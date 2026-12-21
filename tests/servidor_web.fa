@@ -248,6 +248,9 @@ comprobar("cabeceras repetidas: X-Test", contiene(txt_ck, "X-Test|ok"))
 variable raw_ck = _http_crear_respuesta_raw(200, txt_ck, "")
 comprobar("raw: primer Set-Cookie", contiene(raw_ck, "Set-Cookie: a=1"))
 comprobar("raw: segundo Set-Cookie", contiene(raw_ck, "Set-Cookie: b=2"))
+variable res_cr = {"X-Cr": "a\rb"}
+variable txt_cr = servidor_web._cabeceras_a_texto(res_cr)
+comprobar("cabeceras: quita CR del valor", contiene(txt_cr, "X-Cr|ab") && !contiene(txt_cr, "\r"))
 
 # ─── Binarios estáticos: HEX → Base64 y MIME ───────────────────────
 comprobar_texto("b64: vacío", servidor_web._hex_a_b64(""), "")
