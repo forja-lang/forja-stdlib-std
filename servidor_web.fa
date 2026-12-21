@@ -714,6 +714,11 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
 
     si (_es_extension_binaria(archivo)) {
         variable hex = _archivo_leer_binario(archivo)
+        # Archivo desaparecido/no legible entre stat y lectura: HEX vacío con
+        # tamaño conocido > 0. Un archivo vacío legítimo (tamaño "0") sí se sirve.
+        si (longitud(hex) == 0 && info["tamano"] != "0") {
+            retornar error_respuesta(respuesta, 415)
+        }
         variable total_bin = longitud(hex) / 2
         variable b64 = _hex_a_b64(hex)
         variable tipo_bin = _tipo_mime(archivo)
