@@ -333,20 +333,29 @@ funcion leer_de_solicitud(almacen_sesiones, solicitud) {
 }
 
 # Set-Cookie con HttpOnly + SameSite (+ Secure si el almacén es seguro).
-# shortcut: el modelo de cabeceras del servidor es un mapa, así que sólo puede
-# haber un `Set-Cookie` por respuesta; otra cookie necesita otro mecanismo.
+# Varias cookies se acumulan separadas por `\n`; `_cabeceras_a_texto` las
+# emite como cabeceras `Set-Cookie` repetidas.
+funcion _agregar_set_cookie(respuesta, valor: Texto) {
+    variable previo = respuesta.cabeceras["Set-Cookie"]
+    si (previo == nulo || previo == "") {
+        respuesta.cabeceras["Set-Cookie"] = valor
+    } sino {
+        respuesta.cabeceras["Set-Cookie"] = previo + "\n" + valor
+    }
+}
+
 funcion fijar_cookie(respuesta, almacen_sesiones, sesion_actual) {
     variable valor = firmar(sesion_actual.id, almacen_sesiones.secreto)
     variable cookie = "sid=" + valor + "; Path=/; HttpOnly; SameSite=" + almacen_sesiones.same_site + "; Max-Age=" + a_texto(almacen_sesiones.duracion_ms / 1000)
     si (almacen_sesiones.seguro) {
         cookie = cookie + "; Secure"
     }
-    respuesta.cabeceras["Set-Cookie"] = cookie
+    _agregar_set_cookie(respuesta, cookie)
     retornar respuesta
 }
 
 funcion borrar_cookie(respuesta) {
-    respuesta.cabeceras["Set-Cookie"] = "sid=; Path=/; HttpOnly; Max-Age=0"
+    _agregar_set_cookie(respuesta, "sid=; Path=/; HttpOnly; Max-Age=0")
     retornar respuesta
 }
 

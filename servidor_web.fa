@@ -144,10 +144,30 @@ funcion _cabeceras_a_texto(cabeceras) -> Texto {
     variable lista_claves = claves(cabeceras)
     variable i = 0
     mientras (i < longitud(lista_claves)) {
-        partes = partes + [lista_claves[i], cabeceras[lista_claves[i]]]
+        variable clave = lista_claves[i]
+        # Un valor con `\n` representa cabeceras repetidas (p. ej. varios
+        # `Set-Cookie`): se emiten como pares `clave|valor` separados.
+        variable valores = dividir(cabeceras[clave], "\n")
+        variable j = 0
+        mientras (j < longitud(valores)) {
+            partes = partes + [clave, valores[j]]
+            j = j + 1
+        }
         i = i + 1
     }
     retornar unir_elementos(partes, "|")
+}
+
+# Agrega una cabecera sin pisar una anterior con el mismo nombre (para varias
+# `Set-Cookie`, `Vary`, etc.). El mapa guarda los valores separados por `\n`.
+funcion agregar_cabecera(respuesta, nombre: Texto, valor: Texto) {
+    variable previo = respuesta.cabeceras[nombre]
+    si (previo == nulo || previo == "") {
+        respuesta.cabeceras[nombre] = valor
+    } sino {
+        respuesta.cabeceras[nombre] = previo + "\n" + valor
+    }
+    retornar respuesta
 }
 
 funcion _texto_a_mapa(texto: Texto) {

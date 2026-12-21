@@ -236,6 +236,19 @@ res_propia.cabeceras["Content-Security-Policy"] = "default-src 'none'"
 servidor_web._cabeceras_seguridad(res_propia, falso)
 comprobar_texto("seguridad: respeta la CSP del handler", res_propia.cabeceras["Content-Security-Policy"], "default-src 'none'")
 
+# ─── Cabeceras repetidas (`Set-Cookie`) ────────────────────────────
+variable res_ck = nuevo RespuestaHTTP()
+servidor_web.agregar_cabecera(res_ck, "Set-Cookie", "a=1; Path=/")
+servidor_web.agregar_cabecera(res_ck, "Set-Cookie", "b=2; Path=/")
+servidor_web.agregar_cabecera(res_ck, "X-Test", "ok")
+variable txt_ck = servidor_web._cabeceras_a_texto(res_ck.cabeceras)
+comprobar("cabeceras repetidas: primer Set-Cookie", contiene(txt_ck, "Set-Cookie|a=1; Path=/"))
+comprobar("cabeceras repetidas: segundo Set-Cookie", contiene(txt_ck, "Set-Cookie|b=2; Path=/"))
+comprobar("cabeceras repetidas: X-Test", contiene(txt_ck, "X-Test|ok"))
+variable raw_ck = _http_crear_respuesta_raw(200, txt_ck, "")
+comprobar("raw: primer Set-Cookie", contiene(raw_ck, "Set-Cookie: a=1"))
+comprobar("raw: segundo Set-Cookie", contiene(raw_ck, "Set-Cookie: b=2"))
+
 # ─── Binarios estáticos: HEX → Base64 y MIME ───────────────────────
 comprobar_texto("b64: vacío", servidor_web._hex_a_b64(""), "")
 comprobar_texto("b64: un byte", servidor_web._hex_a_b64("41"), "QQ==")
