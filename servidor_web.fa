@@ -502,7 +502,6 @@ funcion servir_estaticos(servidor, prefijo: Texto, directorio: Texto) {
 # Se sirven con MIME, `ETag`, `304` y `HEAD`. Los binarios (png, wasm, woff2…)
 # necesitan enviar bytes crudos y no hay `_socket_enviar_binario` todavía:
 # por ahora responden 415 en vez de mandar el archivo corrupto.
-# shortcut: 415 para binarios hasta que exista el envío binario (Fase 4).
 constante EXTENSIONES_BINARIAS = "png,jpg,jpeg,gif,webp,ico,woff,woff2,ttf,otf,wasm,zip,pdf,mp4,mp3,br,gz"
 
 funcion _info_archivo(ruta_archivo: Texto) {
@@ -532,7 +531,64 @@ funcion _tipo_mime(archivo: Texto) -> Texto {
     si (tipo == "txt" || tipo == "md" || tipo == "csv" || tipo == "log") { retornar "text/plain; charset=utf-8" }
     si (tipo == "svg") { retornar "image/svg+xml" }
     si (tipo == "xml") { retornar "application/xml; charset=utf-8" }
+    si (tipo == "png") { retornar "image/png" }
+    si (tipo == "jpg" || tipo == "jpeg") { retornar "image/jpeg" }
+    si (tipo == "gif") { retornar "image/gif" }
+    si (tipo == "webp") { retornar "image/webp" }
+    si (tipo == "ico") { retornar "image/x-icon" }
+    si (tipo == "woff") { retornar "font/woff" }
+    si (tipo == "woff2") { retornar "font/woff2" }
+    si (tipo == "ttf") { retornar "font/ttf" }
+    si (tipo == "otf") { retornar "font/otf" }
+    si (tipo == "wasm") { retornar "application/wasm" }
+    si (tipo == "zip") { retornar "application/zip" }
+    si (tipo == "pdf") { retornar "application/pdf" }
+    si (tipo == "mp4") { retornar "video/mp4" }
+    si (tipo == "mp3") { retornar "audio/mpeg" }
     retornar "application/octet-stream"
+}
+
+# Cada byte de `hex` (texto HEX de 2 chars) como entero 0..255.
+funcion _hex_byte(hex: Texto, pos: Entero) -> Entero {
+    variable a = indice_de("0123456789abcdef", a_minusculas(subcadena(hex, pos, 1)))
+    variable b = indice_de("0123456789abcdef", a_minusculas(subcadena(hex, pos + 1, 1)))
+    si (a < 0) { a = 0 }
+    si (b < 0) { b = 0 }
+    retornar a * 16 + b
+}
+
+# Codifica bytes en HEX (como los devuelve `_archivo_leer_binario`) a Base64
+# para `RespuestaHTTP.cuerpo_b64` (el envío binario ya soporta streams).
+funcion _hex_a_b64(hex: Texto) -> Texto {
+    variable alfa = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    variable n = longitud(hex) / 2
+    variable out = ""
+    variable i = 0
+    mientras (i + 3 <= n) {
+        variable b0 = _hex_byte(hex, i * 2)
+        variable b1 = _hex_byte(hex, (i + 1) * 2)
+        variable b2 = _hex_byte(hex, (i + 2) * 2)
+        variable t = b0 * 65536 + b1 * 256 + b2
+        out = out + caracter_en(alfa, (t / 262144) % 64)
+        out = out + caracter_en(alfa, (t / 4096) % 64)
+        out = out + caracter_en(alfa, (t / 64) % 64)
+        out = out + caracter_en(alfa, t % 64)
+        i = i + 3
+    }
+    si (i + 1 == n) {
+        variable b0 = _hex_byte(hex, i * 2)
+        variable t = b0 * 65536
+        out = out + caracter_en(alfa, (t / 262144) % 64)
+        out = out + caracter_en(alfa, (t / 4096) % 64) + "=="
+    } sino si (i + 2 == n) {
+        variable b0 = _hex_byte(hex, i * 2)
+        variable b1 = _hex_byte(hex, (i + 1) * 2)
+        variable t = b0 * 65536 + b1 * 256
+        out = out + caracter_en(alfa, (t / 262144) % 64)
+        out = out + caracter_en(alfa, (t / 4096) % 64)
+        out = out + caracter_en(alfa, (t / 64) % 64) + "="
+    }
+    retornar out
 }
 
 funcion _es_extension_binaria(archivo: Texto) -> Logico {
@@ -674,7 +730,30 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
     }
 
     si (_es_extension_binaria(archivo)) {
-        retornar error_respuesta(respuesta, 415)
+        variable hex = _archivo_leer_binario(archivo)
+        variable total_bin = longitud(hex) / 2
+        variable b64 = _hex_a_b64(hex)
+        variable tipo_bin = _tipo_mime(archivo)
+        respuesta.tipo_contenido = tipo_bin
+        respuesta.cabeceras["Content-Type"] = tipo_bin
+        respuesta.cabeceras["Content-Length"] = a_texto(total_bin)
+        variable rango_bin = cabeceras["range"]
+        si (rango_bin != nulo) {
+            variable rb = _parsear_rango(rango_bin, total_bin)
+            si (rb != nulo) {
+                si (rb[0] < 0) {
+                    respuesta = error_respuesta(respuesta, 416)
+                    respuesta.cabeceras["Content-Range"] = "bytes */" + a_texto(total_bin)
+                    retornar respuesta
+                }
+                respuesta.codigo = 206
+                respuesta.cabeceras["Content-Range"] = "bytes " + a_texto(rb[0]) + "-" + a_texto(rb[1]) + "/" + a_texto(total_bin)
+                respuesta.cabeceras["Content-Length"] = a_texto(rb[1] - rb[0] + 1)
+                b64 = _hex_a_b64(subcadena(hex, rb[0] * 2, (rb[1] - rb[0] + 1) * 2))
+            }
+        }
+        respuesta.cuerpo_b64 = b64
+        retornar respuesta
     }
     variable contenido = _archivo_leer(archivo)
     si (contenido == -1) {

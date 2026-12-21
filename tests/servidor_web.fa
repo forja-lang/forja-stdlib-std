@@ -236,6 +236,16 @@ res_propia.cabeceras["Content-Security-Policy"] = "default-src 'none'"
 servidor_web._cabeceras_seguridad(res_propia, falso)
 comprobar_texto("seguridad: respeta la CSP del handler", res_propia.cabeceras["Content-Security-Policy"], "default-src 'none'")
 
+# ─── Binarios estáticos: HEX → Base64 y MIME ───────────────────────
+comprobar_texto("b64: vacío", servidor_web._hex_a_b64(""), "")
+comprobar_texto("b64: un byte", servidor_web._hex_a_b64("41"), "QQ==")
+comprobar_texto("b64: dos bytes", servidor_web._hex_a_b64("4142"), "QUI=")
+comprobar_texto("b64: tres bytes", servidor_web._hex_a_b64("414243"), "QUJD")
+comprobar_texto("b64: hola", servidor_web._hex_a_b64("48656c6c6f"), "SGVsbG8=")
+comprobar_texto("b64: bytes altos", servidor_web._hex_a_b64("00ff80"), "AP+A")
+comprobar_texto("mime: png", servidor_web._tipo_mime("logo.png"), "image/png")
+comprobar_texto("mime: wasm", servidor_web._tipo_mime("app.wasm"), "application/wasm")
+
 # ─── Recarga en desarrollo (`forja web dev`) ────────────────────────
 _env_establecer("FORJA_WEB_DEV", "1")
 _env_establecer("FORJA_WEB_DEV_TOKEN", "t-123")
