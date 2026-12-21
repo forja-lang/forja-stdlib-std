@@ -548,47 +548,10 @@ funcion _tipo_mime(archivo: Texto) -> Texto {
     retornar "application/octet-stream"
 }
 
-# Cada byte de `hex` (texto HEX de 2 chars) como entero 0..255.
-funcion _hex_byte(hex: Texto, pos: Entero) -> Entero {
-    variable a = indice_de("0123456789abcdef", a_minusculas(subcadena(hex, pos, 1)))
-    variable b = indice_de("0123456789abcdef", a_minusculas(subcadena(hex, pos + 1, 1)))
-    si (a < 0) { a = 0 }
-    si (b < 0) { b = 0 }
-    retornar a * 16 + b
-}
-
 # Codifica bytes en HEX (como los devuelve `_archivo_leer_binario`) a Base64
-# para `RespuestaHTTP.cuerpo_b64` (el envío binario ya soporta streams).
+# para `RespuestaHTTP.cuerpo_b64` (nativo en VM y AOT: O(n), sin bucles Forja).
 funcion _hex_a_b64(hex: Texto) -> Texto {
-    variable alfa = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    variable n = longitud(hex) / 2
-    variable out = ""
-    variable i = 0
-    mientras (i + 3 <= n) {
-        variable b0 = _hex_byte(hex, i * 2)
-        variable b1 = _hex_byte(hex, (i + 1) * 2)
-        variable b2 = _hex_byte(hex, (i + 2) * 2)
-        variable t = b0 * 65536 + b1 * 256 + b2
-        out = out + caracter_en(alfa, (t / 262144) % 64)
-        out = out + caracter_en(alfa, (t / 4096) % 64)
-        out = out + caracter_en(alfa, (t / 64) % 64)
-        out = out + caracter_en(alfa, t % 64)
-        i = i + 3
-    }
-    si (i + 1 == n) {
-        variable b0 = _hex_byte(hex, i * 2)
-        variable t = b0 * 65536
-        out = out + caracter_en(alfa, (t / 262144) % 64)
-        out = out + caracter_en(alfa, (t / 4096) % 64) + "=="
-    } sino si (i + 2 == n) {
-        variable b0 = _hex_byte(hex, i * 2)
-        variable b1 = _hex_byte(hex, (i + 1) * 2)
-        variable t = b0 * 65536 + b1 * 256
-        out = out + caracter_en(alfa, (t / 262144) % 64)
-        out = out + caracter_en(alfa, (t / 4096) % 64)
-        out = out + caracter_en(alfa, (t / 64) % 64) + "="
-    }
-    retornar out
+    retornar _base64_codificar_hex(hex)
 }
 
 funcion _es_extension_binaria(archivo: Texto) -> Logico {
