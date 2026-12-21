@@ -699,6 +699,7 @@ funcion _respuesta_estatica(servidor, ruta_pedida: Texto, cabeceras, metodo: Tex
         variable tipo_bin = _tipo_mime(archivo)
         respuesta.tipo_contenido = tipo_bin
         respuesta.cabeceras["Content-Type"] = tipo_bin
+        respuesta.cabeceras["Accept-Ranges"] = "bytes"
         respuesta.cabeceras["Content-Length"] = a_texto(total_bin)
         variable rango_bin = cabeceras["range"]
         si (rango_bin != nulo) {
