@@ -14,7 +14,13 @@ clase ErrorSenal {
     constructor(m: Texto, c: Entero) { este.mensaje = m; este.codigo = c }
 }
 
-funcion manejar_sigint(handler: Texto) { _senal_manejar("SIGINT", handler) }
-funcion manejar_sigterm(handler: Texto) { _senal_manejar("SIGTERM", handler) }
+# Instala SIGINT/SIGTERM/Ctrl+C reales que marcan apagado ordenado.
+funcion instalar_apagado() { _senal_instalar_apagado() }
+funcion apagado_solicitado() -> Logico { retornar _senal_apagado() == 1 }
+
+# Compatibilidad: instala el apagado ordenado real (el nombre del handler no
+# se invoca; el proceso consulta `apagado_solicitado()` / sale del servidor).
+funcion manejar_sigint(_handler: Texto) { _senal_instalar_apagado() }
+funcion manejar_sigterm(_handler: Texto) { _senal_instalar_apagado() }
 funcion ignorar(senal: Texto) { _senal_ignorar(senal) }
 funcion enviar(pid: Entero, senal: Texto) { _senal_enviar(pid, senal) }
