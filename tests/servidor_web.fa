@@ -212,6 +212,13 @@ comprobar("salud: incluye requests", contiene(resp_salud.cuerpo, "\"requests\":"
 comprobar("salud: incluye uptime", contiene(resp_salud.cuerpo, "\"uptime_ms\":"))
 comprobar_texto("salud: content-type", resp_salud.cabeceras["Content-Type"], "application/json; charset=utf-8")
 
+variable ver_ruta = servidor_web._resolver_ruta(srv_salud, "GET", "/version")
+comprobar("version: ruta registrada", ver_ruta != nulo)
+variable manejador_ver = ver_ruta["manejador"]
+variable resp_ver = manejador_ver(nuevo SolicitudHTTP(), nuevo RespuestaHTTP())
+comprobar("version: JSON con version", contiene(resp_ver.cuerpo, "\"version\":\""))
+comprobar("version: servidor", contiene(resp_ver.cuerpo, "Forja-Web/1.0"))
+
 variable met_ruta = servidor_web._resolver_ruta(srv_salud, "GET", "/metricas")
 variable manejador_met = met_ruta["manejador"]
 variable resp_met = manejador_met(nuevo SolicitudHTTP(), nuevo RespuestaHTTP())

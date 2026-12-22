@@ -837,6 +837,13 @@ funcion habilitar_salud(servidor) {
         r.cabeceras["Content-Type"] = r.tipo_contenido
         retornar r
     })
+
+    registrar_obtener(servidor, "/version", func(peticion, respuesta) {
+        variable r = texto_plano(respuesta, "{\"version\":\"" + _version_forja() + "\",\"servidor\":\"Forja-Web/1.0\"}")
+        r.tipo_contenido = "application/json; charset=utf-8"
+        r.cabeceras["Content-Type"] = r.tipo_contenido
+        retornar r
+    })
 }
 
 funcion fijar_max_cuerpo(servidor, max_bytes: Entero) {
