@@ -25,8 +25,11 @@
 # dentro del propio trabajo (`intentos`, `ultimo_error`) para no necesitar otra
 # estructura ni transacciones.
 #
-# Lo que NO hay todavía: retraso entre reintentos (backoff) ni
-# `BRPOP` bloqueante: `procesar` saca hasta vaciar y vuelve.
+# Backoff: `cola_con_retraso(..., retraso_ms)` duerme `retraso_ms * intento`
+# antes de reencolar (el worker queda esperando ese reintento).
+# Bloqueante: `sacar_bloqueante(c, espera_segundos)` usa BRPOP;
+# `procesar_bloqueante(c, manejador, maximo, espera_segundos)` espera trabajo
+# cuando la cola está vacía hasta el timeout indicado.
 
 importar "std/redis"
 importar "std/json"
@@ -36,16 +39,24 @@ clase Cola {
     redis
     nombre
     max_intentos
+    retraso_ms
 
     constructor(cliente_redis, nombre: Texto, max_intentos: Entero) {
         este.redis = cliente_redis
         este.nombre = nombre
         este.max_intentos = max_intentos
+        este.retraso_ms = 0
     }
 }
 
 funcion cola(cliente_redis, nombre: Texto, max_intentos: Entero) {
     retornar nuevo Cola(cliente_redis, nombre, max_intentos)
+}
+
+funcion cola_con_retraso(cliente_redis, nombre: Texto, max_intentos: Entero, retraso_ms: Entero) {
+    variable c = nuevo Cola(cliente_redis, nombre, max_intentos)
+    c.retraso_ms = retraso_ms
+    retornar c
 }
 
 funcion _clave_pendientes(c) -> Texto {
@@ -65,9 +76,7 @@ funcion encolar(c, trabajo) -> Logico {
     retornar redis.lista_empujar(c.redis, _clave_pendientes(c), a_texto(texto)) > 0
 }
 
-# Saca el trabajo más viejo (LPUSH + RPOP = FIFO). Nulo si la cola está vacía.
-funcion sacar(c) {
-    variable crudo = redis.lista_sacar(c.redis, _clave_pendientes(c))
+funcion _parsear_trabajo(c, crudo) {
     si (crudo == nulo || crudo == "") {
         retornar nulo
     }
@@ -78,6 +87,16 @@ funcion sacar(c) {
         retornar nulo
     }
     retornar trabajo
+}
+
+# Saca el trabajo más viejo (LPUSH + RPOP = FIFO). Nulo si la cola está vacía.
+funcion sacar(c) {
+    retornar _parsear_trabajo(c, redis.lista_sacar(c.redis, _clave_pendientes(c)))
+}
+
+# Saca con BRPOP: espera hasta `espera_segundos` si la cola está vacía.
+funcion sacar_bloqueante(c, espera_segundos: Entero) {
+    retornar _parsear_trabajo(c, redis.lista_sacar_bloqueante(c.redis, _clave_pendientes(c), espera_segundos))
 }
 
 funcion pendientes(c) -> Entero {
@@ -107,6 +126,9 @@ funcion reintentar(c, mut trabajo, motivo: Texto) -> Logico {
         }
         retornar redis.lista_empujar(c.redis, _clave_fallidos(c), a_texto(texto)) > 0
     }
+    si (c.retraso_ms > 0) {
+        esperar(c.retraso_ms * intentos)
+    }
     retornar encolar(c, trabajo)
 }
 
@@ -119,6 +141,25 @@ funcion procesar(c, manejador, maximo: Entero) -> Entero {
     variable procesados = 0
     mientras (procesados < maximo) {
         variable trabajo = sacar(c)
+        si (trabajo == nulo) {
+            romper
+        }
+        variable resultado_trabajo = manejador(trabajo)
+        variable hecho = resultado_trabajo == nulo || resultado_trabajo == verdadero
+        si (!hecho) {
+            reintentar(c, trabajo, a_texto(resultado_trabajo))
+        }
+        procesados = procesados + 1
+    }
+    retornar procesados
+}
+
+# Como `procesar`, pero si la cola está vacía espera con BRPOP hasta
+# `espera_segundos` (0 = sin límite). Devuelve cuántos trabajos procesó.
+funcion procesar_bloqueante(c, manejador, maximo: Entero, espera_segundos: Entero) -> Entero {
+    variable procesados = 0
+    mientras (procesados < maximo) {
+        variable trabajo = sacar_bloqueante(c, espera_segundos)
         si (trabajo == nulo) {
             romper
         }

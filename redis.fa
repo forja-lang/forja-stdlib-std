@@ -11,9 +11,9 @@
 #
 # Base para sesiones, caché y colas (Fase 2/3 del plan web).
 #
-# Lo que NO hay todavía: pool de conexiones, reconexión automática y pub/sub
-# bloqueante (`suscribir` con bucle). Para pub/sub usar `comando_crudo()` con la
-# conexión en modo suscripción y leer con `recibir_crudo()`.
+# Incluye pool (`pool_crear/tomar/devolver/cerrar`), reconexión automática en
+# `comando_crudo`, pub/sub (`suscribir` + `recibir_mensaje`) y `BRPOP`
+# (`lista_sacar_bloqueante`). Para comandos nuevos usar `comando_crudo()`.
 #
 # Los nombres evitan los que ya existen en otros módulos (`cerrar`, `ejecutar`):
 # ver N28 del plan web.
@@ -363,6 +363,25 @@ funcion lista_largo(cliente, clave: Texto) -> Entero {
 
 # `canal` es palabra reservada del lenguaje: por eso el parámetro se llama
 # `nombre_canal`.
+# RPOP bloqueante (BRPOP): espera hasta `espera_segundos` (0 = sin límite) a que
+# haya un elemento. Devuelve el valor o nulo si venció/la conexión se cerró.
+funcion lista_sacar_bloqueante(cliente, clave: Texto, espera_segundos: Entero) {
+    variable tiempo = espera_segundos
+    si (tiempo < 0) { tiempo = 0 }
+    si (tiempo > 0) {
+        _socket_fijar_timeout(cliente._socket, (tiempo + 5) * 1000)
+    } sino {
+        _socket_fijar_timeout(cliente._socket, 0)
+    }
+    variable respuesta = comando_crudo(cliente, ["BRPOP", clave, a_texto(tiempo)])
+    _socket_fijar_timeout(cliente._socket, 5000)
+    si (respuesta == nulo) { retornar nulo }
+    si (respuesta["tipo"] != "arreglo") { retornar nulo }
+    variable v = respuesta["valor"]
+    si (longitud(v) < 2) { retornar nulo }
+    retornar a_texto(v[1])
+}
+
 funcion publicar(cliente, nombre_canal: Texto, mensaje: Texto) -> Entero {
     variable suscriptores = _respuesta_valor(cliente, ["PUBLISH", nombre_canal, a_texto(mensaje)])
     si (suscriptores == nulo) {
