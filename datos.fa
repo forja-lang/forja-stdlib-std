@@ -13,6 +13,12 @@
 # una base no se corrompa por olvidarse de WAL, de las claves foráneas o de
 # cerrar una transacción.
 #
+# Las filas viajan como mapas `{"columna": valor}`; no hay conversión
+# automática a clases. El mapeo fila→clase se hace con un constructor chico:
+#
+#   clase Tarea { id titulo constructor(f) { este.id = f["id"]; este.titulo = f["titulo"] } }
+#   variable tareas = colecciones.mapear(filas, func(f) { retornar nuevo Tarea(f) })
+#
 # Ver plans/PLAN_WEB_Y_GUI.md §4.3.
 
 importar "std/colecciones"

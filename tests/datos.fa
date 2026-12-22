@@ -63,6 +63,19 @@ variable r3 = datos.migrar(db, directorio)
 comprobar("una migración rota devuelve error", ok(r3) == nulo)
 comprobar("la migración rota no dejó la tabla a medias", !datos.existe_tabla(db, "ok_antes"))
 
+# ─── Mapeo fila (mapa) → clase con constructor ────────────────────
+clase Tarea {
+    id
+    titulo
+    constructor(f) {
+        este.id = f["id"]
+        este.titulo = f["titulo"]
+    }
+}
+variable tarea_mapeada = nuevo Tarea(todas[0])
+comprobar("mapeo fila→clase: id", tarea_mapeada.id == todas[0]["id"])
+comprobar_texto("mapeo fila→clase: titulo", tarea_mapeada.titulo, "primera")
+
 # ─── Limpieza ────────────────────────────────────────────────────
 archivo.eliminar_archivo(directorio + "/001_crear.sql")
 archivo.eliminar_archivo(directorio + "/002_agregar.sql")
