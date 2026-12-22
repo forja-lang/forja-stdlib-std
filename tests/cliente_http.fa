@@ -1,0 +1,9 @@
+# Tests de std/cliente_http.
+importar "std/cliente_http"
+importar "std/tests/arnes"
+
+variable r = cliente_http.obtener_recurso("https://example.com/")
+comprobar("https falla con error explícito", !r.exito && contiene(r.error, "TLS cliente no implementado"))
+comprobar("respuesta error sin código", r.codigo == 0)
+
+resumen()

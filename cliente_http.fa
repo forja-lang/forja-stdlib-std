@@ -126,6 +126,9 @@ funcion _resolver_url(url: Texto) {
 
 funcion _realizar_solicitud(metodo: Texto, url: Texto, cuerpo: Texto, opciones) {
     variable url_info = _resolver_url(url)
+    si (url_info["protocolo"] == "https") {
+        retornar _respuesta_error("TLS cliente no implementado: usá http:// o un proxy TLS")
+    }
     variable host = url_info["host"]
     variable puerto = url_info["puerto_num"]
     variable ruta = url_info["ruta"]

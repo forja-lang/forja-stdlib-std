@@ -244,6 +244,9 @@ funcion _cliente_conectar(cliente) -> Logico {
 # ─── Envio de solicitudes H2 ─────────────────────────────────────────
 
 funcion _cliente_enviar_solicitud(cliente, metodo: Texto, ruta: Texto, cuerpo: Texto, opciones) {
+    si (cliente._protocolo == "https") {
+        retornar _respuesta_error("TLS cliente no implementado: usá http:// (h2c) o un proxy TLS")
+    }
     si (!_cliente_conectar(cliente)) {
         retornar _respuesta_error("No se pudo conectar a " + cliente._host)
     }

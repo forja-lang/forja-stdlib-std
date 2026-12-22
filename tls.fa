@@ -1,32 +1,41 @@
-# módulo: tls
+# modulo: tls
 # Capa de seguridad en transporte (TLS/SSL)
 # Uso: importar std/tls
+#
+# Estado actual: TLS **servidor** operativo (`aceptar`, usado por
+# `std/servidor_web`). El cliente TLS todavía no está implementado en VM/AOT:
+# `conectar`/`conectar_con_pin`/`enviar`/`recibir` devuelven un error explícito
+# en vez de hablar texto plano contra el puerto 443 o llamar nativos ausentes.
 
 importar std/resultado
 
 clase ErrorTLS {
-    mensaje: Texto;
-    codigo: Entero;
+    mensaje
+    codigo
     constructor(m: Texto, c: Entero) {
-        este.mensaje = m;
-        este.codigo = c;
+        este.mensaje = m
+        este.codigo = c
     }
 }
 
+funcion _error_cliente() -> ErrorTLS {
+    retornar nuevo ErrorTLS("TLS cliente no implementado (sólo TLS servidor con tls.aceptar)", 0)
+}
+
 funcion conectar(host: Texto, puerto: Entero) -> Resultado<Entero, ErrorTLS> {
-    retornar _tls_conectar(host, puerto);
+    retornar Error(_error_cliente())
 }
 
 funcion conectar_con_pin(host: Texto, puerto: Entero, pin_sha256: Texto) -> Resultado<Entero, ErrorTLS> {
-    retornar _tls_conectar_con_pin(host, puerto, pin_sha256);
+    retornar Error(_error_cliente())
 }
 
 funcion enviar(conn: Entero, datos: Texto) -> Resultado<Entero, ErrorTLS> {
-    retornar _tls_enviar(conn, datos);
+    retornar Error(_error_cliente())
 }
 
 funcion recibir(conn: Entero, tamano: Entero) -> Resultado<Texto, ErrorTLS> {
-    retornar _tls_recibir(conn, tamano);
+    retornar Error(_error_cliente())
 }
 
 funcion aceptar(socket: Entero, cert: Texto, key: Texto) -> Logico {
@@ -34,5 +43,5 @@ funcion aceptar(socket: Entero, cert: Texto, key: Texto) -> Logico {
 }
 
 funcion cerrar(conn: Entero) {
-    _tls_cerrar(conn);
+    retornar nulo
 }

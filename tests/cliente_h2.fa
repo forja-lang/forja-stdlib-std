@@ -1,0 +1,8 @@
+# Tests de std/cliente_h2: https sin TLS cliente falla explícito.
+importar "std/cliente_h2"
+importar "std/tests/arnes"
+
+variable r = cliente_h2.obtener_recurso("https://example.com/")
+comprobar("h2 https falla con error explícito", !r.exito && contiene(r.error, "TLS cliente no implementado"))
+
+resumen()
