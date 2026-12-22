@@ -3,9 +3,9 @@
 #
 # Uso:
 #   importar "std/cache"
-#   variable c = cache.nuevo(r, "app:")
+#   variable c = cache.crear_cache(r, "app:")
 #   cache.guardar(c, "clave", "valor", 60)
-#   variable v = cache.obtener(c, "clave")?   # texto o nulo
+#   variable v = cache.obtener_cache(c, "clave")?   # texto o nulo
 #   cache.borrar(c, "clave")
 #   variable x = cache.recordar(c, "clave", 60, func() { retornar "calculado" })
 #
@@ -24,7 +24,7 @@ clase Cache {
     }
 }
 
-funcion nuevo(cliente_redis, prefijo: Texto) {
+funcion crear_cache(cliente_redis, prefijo: Texto) {
     retornar nuevo Cache(cliente_redis, prefijo)
 }
 
@@ -33,7 +33,7 @@ funcion _clave(c, clave: Texto) -> Texto {
 }
 
 # Valor cacheado o nulo si no existe.
-funcion obtener(c, clave: Texto) {
+funcion obtener_cache(c, clave: Texto) {
     retornar redis.traer(c.redis, _clave(c, clave))
 }
 
@@ -52,7 +52,7 @@ funcion borrar(c, clave: Texto) -> Logico {
 
 # Devuelve el valor cacheado o calcula, guarda y devuelve el nuevo.
 funcion recordar(c, clave: Texto, segundos: Entero, calcular) {
-    variable actual = obtener(c, clave)
+    variable actual = obtener_cache(c, clave)
     si (actual != nulo) {
         retornar actual
     }
