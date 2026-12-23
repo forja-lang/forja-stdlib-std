@@ -53,5 +53,63 @@ comprobar_igual("obtener_o ausente", obtener_o({"a": 1}, "b", 0), 0)
 comprobar_igual("invertir_mapa", invertir_mapa({"a": "b"}), {"b": "a"})
 comprobar_igual("quitar_claves", quitar_claves({"a": 1, "b": 2}, ["a"]), {"b": 2})
 
+# ── Reserva/asignación fallible ─────────────────────────────────────
+variable r_res = reservar_seguro([], 8)
+variable res_ok = falso
+variable res_valor = 0
+coincidir (r_res) {
+    caso Ok(a) -> {
+        a.empujar(4)
+        res_ok = verdadero
+        res_valor = a[0]
+    }
+    caso Error(m) -> { res_ok = falso }
+}
+comprobar("reservar_seguro ok", res_ok)
+comprobar_igual("reservar_seguro valor", res_valor, 4)
+
+variable r_agr = agregar_seguro([], 7)
+variable agr_ok = falso
+variable agr_valor = 0
+coincidir (r_agr) {
+    caso Ok(a) -> { agr_ok = verdadero; agr_valor = a[0] }
+    caso Error(m) -> { agr_ok = falso }
+}
+comprobar("agregar_seguro ok", agr_ok)
+comprobar_igual("agregar_seguro valor", agr_valor, 7)
+
+variable r_fij = fijar_seguro([], 2, 9)
+variable fij_ok = falso
+variable fij_valor = 0
+variable fij_largo = 0
+coincidir (r_fij) {
+    caso Ok(a) -> { fij_ok = verdadero; fij_valor = a[2]; fij_largo = longitud(a) }
+    caso Error(m) -> { fij_ok = falso }
+}
+comprobar("fijar_seguro arreglo ok", fij_ok)
+comprobar_igual("fijar_seguro arreglo valor", fij_valor, 9)
+comprobar_igual("fijar_seguro arreglo largo", fij_largo, 3)
+
+variable r_map = fijar_seguro({"a": 1}, "b", 5)
+variable map_ok = falso
+variable map_valor = 0
+coincidir (r_map) {
+    caso Ok(m) -> { map_ok = verdadero; map_valor = m["b"] }
+    caso Error(e) -> { map_ok = falso }
+}
+comprobar("fijar_seguro mapa ok", map_ok)
+comprobar_igual("fijar_seguro mapa valor", map_valor, 5)
+
+# ── Concatenación fallible ──────────────────────────────────────────
+variable r_cat = concatenar_seguro("ho", "la")
+variable cat_ok = falso
+variable cat_texto = ""
+coincidir (r_cat) {
+    caso Ok(t) -> { cat_ok = verdadero; cat_texto = t }
+    caso Error(e) -> { cat_ok = falso }
+}
+comprobar("concatenar_seguro ok", cat_ok)
+comprobar_igual("concatenar_seguro texto", cat_texto, "hola")
+
 resumen()
 

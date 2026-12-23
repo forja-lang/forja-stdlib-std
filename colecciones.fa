@@ -553,3 +553,44 @@ funcion quitar_claves(mapa, claves_a_quitar) {
     }
     retornar res
 }
+
+# Reserva capacidad para un arreglo sin abortar si el SO niega la memoria.
+# Devuelve Ok(arreglo) si pudo reservar, o Error("sin memoria") si no.
+funcion reservar_seguro(arreglo, cantidad) {
+    si (cantidad < 0) {
+        retornar Error("capacidad negativa")
+    }
+    si (arreglo.intentar_reservar(cantidad)) {
+        retornar Ok(arreglo)
+    }
+    retornar Error("sin memoria")
+}
+
+# Agrega un elemento al final sin abortar si el SO niega la memoria.
+# Devuelve Ok(arreglo) si pudo agregarlo, o Error("sin memoria") si no.
+funcion agregar_seguro(arreglo, valor) {
+    si (arreglo.intentar_empujar(valor)) {
+        retornar Ok(arreglo)
+    }
+    retornar Error("sin memoria")
+}
+
+# Asigna `contenedor[clave] = valor` (arreglo por índice o mapa por clave)
+# sin abortar si hace falta crecer y el SO niega la memoria. Rellena huecos
+# con nulo como `fijar` en arreglos.
+funcion fijar_seguro(contenedor, clave, valor) {
+    si (contenedor.intentar_fijar(clave, valor)) {
+        retornar Ok(contenedor)
+    }
+    retornar Error("no se pudo fijar (índice inválido o sin memoria)")
+}
+
+# Concatena dos textos sin abortar si falta memoria (en AOT; en VM es
+# best-effort porque la tabla de textos usa Arc<str>).
+funcion concatenar_seguro(a, b) {
+    variable r = a.intentar_concatenar(b)
+    si (r == nulo) {
+        retornar Error("sin memoria")
+    }
+    retornar Ok(r)
+}

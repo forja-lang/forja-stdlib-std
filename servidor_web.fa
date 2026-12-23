@@ -1415,6 +1415,9 @@ funcion _atender_conexion(servidor, cliente) {
         }
 
         seguir = _manejar_solicitud(servidor, cliente, datos)
+        # Con `memoria: arena`, el runtime AOT hace GC completo y devuelve
+        # bloques vacíos al SO; en VM y otros modos es un no-op.
+        _memoria_fin_solicitud()
         atendidas = atendidas + 1
     }
     _socket_cerrar(cliente)
