@@ -7,6 +7,7 @@
 
 # ─── Clase RespuestaCliente ─────────────────────────────────────────
 importar "std/colecciones"
+importar "std/tls"
 clase RespuestaCliente {
     codigo
     status
@@ -126,16 +127,23 @@ funcion _resolver_url(url: Texto) {
 
 funcion _realizar_solicitud(metodo: Texto, url: Texto, cuerpo: Texto, opciones) {
     variable url_info = _resolver_url(url)
-    si (url_info["protocolo"] == "https") {
-        retornar _respuesta_error("TLS cliente no implementado: usá http:// o un proxy TLS")
-    }
     variable host = url_info["host"]
     variable puerto = url_info["puerto_num"]
     variable ruta = url_info["ruta"]
+    variable es_tls = url_info["protocolo"] == "https"
 
-    variable socket = _socket_tcp_conectar(host, puerto)
-    si (socket == nulo) {
-        retornar _respuesta_error("Error de conexion a " + host + ":" + a_texto(puerto))
+    variable socket = nulo
+    si (es_tls) {
+        variable res_tls = tls.conectar(host, puerto)
+        coincidir (res_tls) {
+            caso Ok(conn) -> { socket = conn }
+            caso Error(err) -> { retornar _respuesta_error(err.mensaje) }
+        }
+    } sino {
+        socket = _socket_tcp_conectar(host, puerto)
+        si (socket == nulo) {
+            retornar _respuesta_error("Error de conexion a " + host + ":" + a_texto(puerto))
+        }
     }
 
     si (opciones.timeout > 0) {

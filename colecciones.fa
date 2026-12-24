@@ -485,13 +485,7 @@ funcion rango(inicio, fin, paso) {
 
 # Arreglo con `veces` copias de valor.
 funcion repetir_valor(valor, veces) {
-    variable res = []
-    variable i = 0
-    mientras (i < veces) {
-        res.empujar(valor)
-        i = i + 1
-    }
-    retornar res
+    retornar repetir_arreglo(valor, veces)
 }
 
 # Aplana a cualquier profundidad.

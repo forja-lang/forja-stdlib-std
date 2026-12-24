@@ -11,6 +11,7 @@
 
 # ─── Constantes ───────────────────────────────────────────────────────
 importar "std/colecciones"
+importar "std/tls"
 constante H2_FRAME_DATA = 0
 constante H2_FRAME_HEADERS = 1
 constante H2_FRAME_PRIORITY = 2
@@ -92,9 +93,21 @@ clase ClienteH2 {
 funcion _cabeceras_a_texto(cabeceras) -> Texto {
     variable partes = []
     variable lista_claves = claves(cabeceras)
+    # HTTP/2 exige los pseudoencabezados (:) antes que los normales.
     variable i = 0
     mientras (i < longitud(lista_claves)) {
-        partes = partes + [lista_claves[i], cabeceras[lista_claves[i]]]
+        variable clave = lista_claves[i]
+        si (empieza_con(clave, ":")) {
+            partes = partes + [clave, cabeceras[clave]]
+        }
+        i = i + 1
+    }
+    i = 0
+    mientras (i < longitud(lista_claves)) {
+        variable clave = lista_claves[i]
+        si (!empieza_con(clave, ":")) {
+            partes = partes + [clave, cabeceras[clave]]
+        }
         i = i + 1
     }
     retornar unir_elementos(partes, "|")
@@ -169,9 +182,14 @@ funcion _cliente_conectar(cliente) -> Logico {
         retornar verdadero
     }
 
-    # Conectar TCP
-    variable socket = _socket_tcp_conectar(cliente._host, cliente._puerto)
-    si (socket == nulo) {
+    # Conectar TCP o TLS (con ALPN h2)
+    variable socket = nulo
+    si (cliente._protocolo == "https") {
+        socket = _tls_cliente_conectar(cliente._host, cliente._puerto, cliente._host, "", "h2")
+    } sino {
+        socket = _socket_tcp_conectar(cliente._host, cliente._puerto)
+    }
+    si (socket == nulo || socket == -1) {
         retornar falso
     }
     cliente._socket = socket
@@ -196,62 +214,25 @@ funcion _cliente_conectar(cliente) -> Logico {
     variable payload_b64 = partes["payload"]
     _h2_escribir_frame(socket, H2_FRAME_SETTINGS, 0, 0, payload_b64)
 
-    # Esperar SETTINGS + ACK del servidor
-    variable settings_ok = falso
-    variable ack_ok = falso
-    variable intentos = 0
-    mientras (intentos < 10) {
-        variable frame_raw = _h2_leer_frame(socket)
-        si (frame_raw == nulo) {
-            romper
-        }
-        variable partes = _texto_a_mapa(frame_raw)
-        variable tipo = a_entero(partes["type"])
-        variable flags = a_entero(partes["flags"])
-        partes["stream_id"]
-        partes["payload"]
+    # No hace falta esperar el SETTINGS del servidor antes de enviar la
+    # solicitud: `_cliente_leer_respuesta` procesa los frames globales
+    # (SETTINGS/WINDOW_UPDATE/PING) mientras lee la respuesta.
+    cliente._conectado = verdadero
+    retornar verdadero
 
-        si (tipo == H2_FRAME_SETTINGS) {
-            si ( ((flags / H2_FLAG_ACK) % 2 == 1)) {
-                ack_ok = verdadero
-            } sino {
-                settings_ok = verdadero
-                # Enviar ACK
-                _h2_escribir_frame(socket, H2_FRAME_SETTINGS, H2_FLAG_ACK, 0, "")
-            }
-        }
-        si (tipo == H2_FRAME_GOAWAY) {
-            _socket_cerrar(socket)
-            cliente._socket = nulo
-            retornar falso
-        }
-        si (settings_ok && ack_ok) {
-            romper
-        }
-        intentos = intentos + 1
-    }
-
-    si (settings_ok || ack_ok) {
-        cliente._conectado = verdadero
-        retornar verdadero
-    }
-
-    _socket_cerrar(socket)
-    cliente._socket = nulo
-    retornar falso
 }
 
 # ─── Envio de solicitudes H2 ─────────────────────────────────────────
 
 funcion _cliente_enviar_solicitud(cliente, metodo: Texto, ruta: Texto, cuerpo: Texto, opciones) {
-    si (cliente._protocolo == "https") {
-        retornar _respuesta_error("TLS cliente no implementado: usá http:// (h2c) o un proxy TLS")
-    }
     si (!_cliente_conectar(cliente)) {
         retornar _respuesta_error("No se pudo conectar a " + cliente._host)
     }
 
     variable socket = cliente._socket
+    si (opciones != nulo && opciones.timeout > 0) {
+        _socket_fijar_timeout(socket, opciones.timeout)
+    }
     variable stream_id = cliente._stream_id
     cliente._stream_id = stream_id + 2
 
@@ -303,7 +284,7 @@ funcion _cliente_leer_respuesta(cliente, stream_id: Entero, opciones) {
     variable intentos = 0
     mientras (intentos < 200) {
         variable frame_raw = _h2_leer_frame(socket)
-        si (frame_raw == nulo) {
+        si (frame_raw == nulo || frame_raw == "") {
             romper
         }
 
@@ -396,7 +377,13 @@ funcion _realizar_solicitud(metodo: Texto, url: Texto, cuerpo: Texto, mut opcion
         opciones = nuevo OpcionesClienteH2()
     }
 
-    retornar _cliente_enviar_solicitud(cliente, metodo, ruta, cuerpo, opciones)
+    variable respuesta = _cliente_enviar_solicitud(cliente, metodo, ruta, cuerpo, opciones)
+    si (cliente._socket != nulo) {
+        _socket_cerrar(cliente._socket)
+        cliente._socket = nulo
+    }
+    cliente._conectado = falso
+    retornar respuesta
 }
 
 funcion obtener_recurso(url: Texto) {

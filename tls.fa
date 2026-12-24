@@ -2,10 +2,12 @@
 # Capa de seguridad en transporte (TLS/SSL)
 # Uso: importar std/tls
 #
-# Estado actual: TLS **servidor** operativo (`aceptar`, usado por
-# `std/servidor_web`). El cliente TLS todavía no está implementado en VM/AOT:
-# `conectar`/`conectar_con_pin`/`enviar`/`recibir` devuelven un error explícito
-# en vez de hablar texto plano contra el puerto 443 o llamar nativos ausentes.
+# Cliente TLS (webpki roots): `conectar(host, puerto)` y
+# `conectar_con_pin(host, puerto, pin_sha256)`. Devoluciones y envíos usan
+# `Resultado<..., ErrorTLS>` y el handle se cierra con `cerrar(conn)`.
+#
+# Servidor TLS: `aceptar(socket, cert, key)` adjunta la sesión TLS al socket
+# aceptado (lo usa `std/servidor_web` con `iniciar_tls`).
 
 importar std/resultado
 
@@ -18,30 +20,61 @@ clase ErrorTLS {
     }
 }
 
-funcion _error_cliente() -> ErrorTLS {
-    retornar nuevo ErrorTLS("TLS cliente no implementado (sólo TLS servidor con tls.aceptar)", 0)
+funcion _error_tls(mensaje: Texto, codigo: Entero) -> ErrorTLS {
+    retornar nuevo ErrorTLS(mensaje, codigo)
 }
 
+# Conecta a un servidor TLS con validación de certificado del sistema.
 funcion conectar(host: Texto, puerto: Entero) -> Resultado<Entero, ErrorTLS> {
-    retornar Error(_error_cliente())
+    si (puerto < 1 || puerto > 65535) {
+        retornar Error(_error_tls("puerto_invalido: debe estar entre 1 y 65535", -1))
+    }
+    variable conn = _tls_cliente_conectar(host, puerto, host, "", "")
+    si (conn == nulo || conn == -1) {
+        retornar Error(_error_tls("No se pudo conectar por TLS a " + host + ":" + a_texto(puerto), -2))
+    }
+    retornar Ok(conn)
 }
 
+# Conecta validando además que el certificado del servidor tenga el pin
+# SHA-256 indicado (hex, con o sin ":").
 funcion conectar_con_pin(host: Texto, puerto: Entero, pin_sha256: Texto) -> Resultado<Entero, ErrorTLS> {
-    retornar Error(_error_cliente())
+    si (puerto < 1 || puerto > 65535) {
+        retornar Error(_error_tls("puerto_invalido: debe estar entre 1 y 65535", -1))
+    }
+    si (longitud(pin_sha256) == 0) {
+        retornar Error(_error_tls("pin_invalido: el pin SHA-256 no puede estar vacío", -3))
+    }
+    variable conn = _tls_cliente_conectar(host, puerto, host, pin_sha256, "")
+    si (conn == nulo || conn == -1) {
+        retornar Error(_error_tls("No se pudo conectar por TLS a " + host + ":" + a_texto(puerto) + " (certificado o pin inválido)", -2))
+    }
+    retornar Ok(conn)
 }
 
 funcion enviar(conn: Entero, datos: Texto) -> Resultado<Entero, ErrorTLS> {
-    retornar Error(_error_cliente())
+    variable escritos = _tls_enviar(conn, datos)
+    si (escritos == nulo || escritos < 0) {
+        retornar Error(_error_tls("tls_error: no se pudieron enviar los datos", -4))
+    }
+    retornar Ok(escritos)
 }
 
 funcion recibir(conn: Entero, tamano: Entero) -> Resultado<Texto, ErrorTLS> {
-    retornar Error(_error_cliente())
+    si (tamano < 1) {
+        retornar Error(_error_tls("tamano_invalido: debe ser mayor que 0", -5))
+    }
+    variable datos = _tls_recibir(conn, tamano)
+    si (datos == nulo) {
+        retornar Error(_error_tls("tls_error: no se pudieron recibir datos", -6))
+    }
+    retornar Ok(datos)
 }
 
 funcion aceptar(socket: Entero, cert: Texto, key: Texto) -> Logico {
-    retornar _tls_aceptar(socket, cert, key);
+    retornar _tls_aceptar(socket, cert, key)
 }
 
 funcion cerrar(conn: Entero) {
-    retornar nulo
+    _tls_cerrar(conn)
 }

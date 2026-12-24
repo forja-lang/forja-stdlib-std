@@ -1,12 +1,18 @@
-# Tests de std/tls: servidor operativo; cliente devuelve error explícito.
+# Tests de std/tls: errores de conexión/pin y cierre sin red.
 importar "std/tls"
 importar "std/resultado"
 importar "std/tests/arnes"
 
-variable c = tls.conectar("example.com", 443)
-comprobar("conectar devuelve Error explícito", resultado.es_error(c))
-comprobar("conectar_con_pin devuelve Error explícito", resultado.es_error(tls.conectar_con_pin("example.com", 443, "00")))
-comprobar("enviar devuelve Error explícito", resultado.es_error(tls.enviar(1, "x")))
-comprobar("recibir devuelve Error explícito", resultado.es_error(tls.recibir(1, 8)))
+variable c = tls.conectar("127.0.0.1", 1)
+comprobar("conectar a puerto cerrado devuelve Error", resultado.es_error(c))
+
+variable pin_malo = tls.conectar_con_pin("127.0.0.1", 1, "00")
+comprobar("conectar_con_pin devuelve Error", resultado.es_error(pin_malo))
+
+variable puerto_malo = tls.conectar("127.0.0.1", 70000)
+comprobar("puerto fuera de rango devuelve Error", resultado.es_error(puerto_malo))
+
+comprobar("enviar handle inválido devuelve Error", resultado.es_error(tls.enviar(1, "x")))
+comprobar("recibir handle inválido devuelve Ok vacío", ok(tls.recibir(1, 8)) == "")
 
 resumen()

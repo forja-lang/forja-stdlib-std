@@ -369,15 +369,7 @@ funcion hex_a_texto(hex: Texto) -> Resultado<Texto, ErrorConversion> {
         retornar Error(nuevo ErrorConversion("String hexadecimal inválido: " + hex, 5))
     }
 
-    variable resultado = ""
-    variable i = 0
-    mientras (i < longitud(hex)) {
-        variable alto = _digito_a_valor(hex[i])
-        variable bajo = _digito_a_valor(hex[i + 1])
-        resultado = resultado + a_caracter(alto * 16 + bajo)
-        i = i + 2
-    }
-    retornar Ok(resultado)
+    retornar Ok(_hex_decodificar_nativo(hex))
 }
 
 # ═════════════════════════════════════════════════════════════════════════

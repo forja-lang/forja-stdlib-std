@@ -83,7 +83,7 @@ funcion sistema_operativo() -> Texto {
 
 # Versión del lenguaje Forja
 funcion version_forja() -> Texto {
-    retornar "0.1.0"
+    retornar _version_forja()
 }
 
 # ── Entorno de la máquina ───────────────────────────────────────────

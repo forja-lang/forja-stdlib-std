@@ -7,7 +7,6 @@
 # pérdida pero sin compresión real (deflate stored): sirve para negociar
 # `Content-Encoding: gzip` y validar el transporte binario.
 
-constante _GZ_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 variable _gz_tabla_crc = []
 
 funcion _gz_xor(a: Entero, b: Entero) -> Entero {
@@ -85,33 +84,25 @@ funcion _gz_utf8(texto: Texto) {
     retornar out
 }
 
+funcion _gz_digito_hex(d: Entero) -> Texto {
+    si (d < 10) {
+        retornar a_caracter(48 + d)
+    }
+    retornar a_caracter(55 + d)
+}
+
+# Bytes (0-255) → hex → Base64 nativo (evita duplicar el codificador).
 funcion _gz_b64(bytes) -> Texto {
-    variable out = ""
+    variable hex = ""
     variable i = 0
-    variable n = longitud(bytes)
-    mientras (i + 3 <= n) {
-        variable v = bytes[i] * 65536 + bytes[i + 1] * 256 + bytes[i + 2]
-        out = out + subcadena(_GZ_B64, v / 262144, 1)
-        out = out + subcadena(_GZ_B64, (v / 4096) % 64, 1)
-        out = out + subcadena(_GZ_B64, (v / 64) % 64, 1)
-        out = out + subcadena(_GZ_B64, v % 64, 1)
-        i = i + 3
+    mientras (i < longitud(bytes)) {
+        variable b = bytes[i]
+        si (b < 0) { b = 0 }
+        si (b > 255) { b = 255 }
+        hex = hex + _gz_digito_hex(b / 16) + _gz_digito_hex(b % 16)
+        i = i + 1
     }
-    si (i < n) {
-        variable v = bytes[i] * 65536
-        si (i + 1 < n) {
-            v = v + bytes[i + 1] * 256
-        }
-        out = out + subcadena(_GZ_B64, v / 262144, 1)
-        out = out + subcadena(_GZ_B64, (v / 4096) % 64, 1)
-        si (i + 1 < n) {
-            out = out + subcadena(_GZ_B64, (v / 64) % 64, 1)
-        } sino {
-            out = out + "="
-        }
-        out = out + "="
-    }
-    retornar out
+    retornar _base64_codificar_hex(hex)
 }
 
 # Longitud en bytes del contenido decodificado de un Base64.

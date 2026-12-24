@@ -34,13 +34,7 @@ funcion esta_vacio(s) {
 }
 
 funcion repetir_texto(s, veces) {
-    variable resultado = ""
-    variable i = 0
-    mientras (i < veces) {
-        resultado = resultado + s
-        i = i + 1
-    }
-    retornar resultado
+    retornar repetir(s, veces)
 }
 
 # ── Blancos y recorte ────────────────────────────────────────────────

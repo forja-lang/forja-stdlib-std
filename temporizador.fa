@@ -63,7 +63,8 @@ funcion medir(inicio: Entero) -> Medicion {
     retornar nuevo Medicion(inicio, _sistema_tiempo_ms())
 }
 
-# Reloj monótono en milisegundos (época Unix).
+# Hora actual en milisegundos desde la época Unix (reloj de pared; para
+# duraciones usá `medir`/`medir_bloque`).
 funcion ahora_ms() -> Entero {
     retornar _sistema_tiempo_ms()
 }

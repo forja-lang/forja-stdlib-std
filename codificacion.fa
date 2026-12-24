@@ -11,8 +11,10 @@
 #   - url_codificar(texto)                 — codifica a URL (percent-encoding)
 #   - url_decodificar(texto)               — decodifica desde URL (percent-encoding)
 #
-# Base64 usa implementación nativa Rust (crate base64).
-# Hex y URL son implementados en Forja puro.
+importar "std/hex"
+
+# Base64, URL y la decodificación hex usan las primitivas nativas Rust; la
+# validación estricta de URL/hex queda en la capa Forja.
 
 clase ErrorCodificacion {
     variable mensaje: Texto
@@ -52,17 +54,7 @@ funcion base64_decodificar(texto: Texto) -> Resultado<Texto, ErrorCodificacion> 
 # Codifica un texto a hexadecimal (cada byte → 2 dígitos hex)
 # Usa dígitos en mayúscula (A-F)
 funcion hex_codificar(texto: Texto) -> Texto {
-    variable resultado = ""
-    variable i = 0
-    mientras (i < longitud(texto)) {
-        variable codigo = a_codigo(texto[i])
-        # El lenguaje no tiene desplazamientos ni AND binario: sobre un byte,
-        # `x >> 4` es `x / 16` y `x & 15` es `x % 16`.
-        resultado = resultado + _digito_hex(codigo / 16)
-        resultado = resultado + _digito_hex(codigo % 16)
-        i = i + 1
-    }
-    retornar resultado
+    retornar hex.texto_a_hex(texto)
 }
 
 # Decodifica un texto hexadecimal a texto plano
@@ -84,35 +76,19 @@ funcion hex_decodificar(hex: Texto) -> Resultado<Texto, ErrorCodificacion> {
 # Caracteres seguros (no se codifican): letras, dígitos, _, -, ., ~
 # Todo lo demás se codifica como %XX
 funcion url_codificar(texto: Texto) -> Texto {
-    variable resultado = ""
-    variable i = 0
-    mientras (i < longitud(texto)) {
-        variable c = texto[i]
-        # Caracteres seguros: letras, dígitos, _, -, ., ~
-        si ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || (c >= "0" && c <= "9") || c == "_" || c == "-" || c == "." || c == "~") {
-            resultado = resultado + c
-        } sino {
-            variable codigo = a_codigo(c)
-            resultado = resultado + "%" + _digito_hex(codigo / 16) + _digito_hex(codigo % 16)
-        }
-        i = i + 1
-    }
-    retornar resultado
+    # La nativa usa "+" para el espacio (contrato de std/url); este módulo
+    # expone percent-encoding estricto (%20).
+    retornar reemplazar(_url_codificar(texto), "+", "%20")
 }
 
 # Decodifica un texto desde URL (percent-encoding)
 # Convierte %XX a su caracter correspondiente y + a espacio
 # Retorna Error si encuentra un % sin 2 dígitos hex válidos
 funcion url_decodificar(texto: Texto) -> Resultado<Texto, ErrorCodificacion> {
-    variable resultado = ""
     variable i = 0
     mientras (i < longitud(texto)) {
-        variable c = texto[i]
-        si (c == "+") {
-            resultado = resultado + " "
-            i = i + 1
-        } sino si (c == "%") {
-            # Verificar que haya al menos 2 caracteres después del %
+        si (texto[i] == "%") {
+            # La nativa es tolerante con % inválido; acá se mantiene el error estricto.
             si (i + 2 >= longitud(texto)) {
                 retornar Error(nuevo ErrorCodificacion("Texto URL inválido: % sin 2 dígitos hexadecimales", -3))
             }
@@ -121,26 +97,17 @@ funcion url_decodificar(texto: Texto) -> Resultado<Texto, ErrorCodificacion> {
             si (alto < 0 || bajo < 0) {
                 retornar Error(nuevo ErrorCodificacion("Texto URL inválido: dígito hexadecimal inválido después de %", -3))
             }
-            resultado = resultado + a_caracter(alto * 16 + bajo)
             i = i + 3
         } sino {
-            resultado = resultado + c
             i = i + 1
         }
     }
-    retornar Ok(resultado)
+    retornar Ok(_url_decodificar(texto))
 }
 
 # ═════════════════════════════════════════════════════════════════════════
 # HELPERS INTERNOS
 # ═════════════════════════════════════════════════════════════════════════
-
-# Convierte un dígito (0-15) a su caracter hexadecimal en mayúscula
-# 0-9 → '0'-'9', 10-15 → 'A'-'F'
-funcion _digito_hex(d: Entero) -> Texto {
-    si (d < 10) { retornar a_caracter(48 + d) }
-    retornar a_caracter(65 + d - 10)  # A-F mayúscula
-}
 
 # Convierte un caracter hexadecimal a su valor numérico (0-15)
 # Acepta mayúsculas y minúsculas
